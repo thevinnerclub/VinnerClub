@@ -5,6 +5,7 @@ import { ApiError, request } from '../cloud/api';
 import { isEmailVerified, isGmail, waHref, type Client } from '../data';
 import { useNow, useStore } from '../store';
 import { Icon } from '../ui';
+import { BusyButton } from './Busy';
 
 interface VStatus {
     email: string;
@@ -142,27 +143,27 @@ export const EmailVerify = ({ c }: { c: Client }) => {
                                 {!locked && (
                                     <>
                                         <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(e) => e.key === 'Enter' && code.length === 6 && void check()} autoFocus />
-                                        <button className="btn sm primary" disabled={code.length !== 6 || !!busy} onClick={() => void check()}>
-                                            {busy === 'check' ? 'Checking…' : 'Confirm'}
-                                        </button>
+                                        <BusyButton className="btn sm primary" disabled={code.length !== 6 || !!busy} busy={busy === 'check'} busyLabel="Checking…" onClick={() => void check()}>
+                                            Confirm
+                                        </BusyButton>
                                     </>
                                 )}
-                                <button className="btn sm ghost" disabled={!!busy || wait > 0} onClick={() => void send()}>
+                                <BusyButton className="btn sm ghost" disabled={!!busy || wait > 0} busy={busy === 'send'} busyLabel="Sending…" onClick={() => void send()}>
                                     {wait > 0 ? `Send again in ${wait}s` : locked ? 'Send a new code' : 'Send again'}
-                                </button>
+                                </BusyButton>
                             </div>
                         </>
                     ) : (
                         <div className="evbtns">
                             {(st?.google ?? true) && (
-                                <button className="btn sm primary" disabled={!!busy} onClick={() => void google()}>
-                                    <span className="evg" aria-hidden>G</span> {busy === 'google' ? 'Opening Google…' : 'Verify with Google'}
-                                </button>
+                                <BusyButton className="btn sm primary" disabled={!!busy} busy={busy === 'google'} busyLabel="Opening Google…" onClick={() => void google()}>
+                                    <span className="evg" aria-hidden>G</span> Verify with Google
+                                </BusyButton>
                             )}
                             {(st?.code ?? false) && (
-                                <button className="btn sm" disabled={!!busy} onClick={() => void send()}>
-                                    <Icon name="mail" size={14} /> {busy === 'send' ? 'Sending…' : 'Email me a code'}
-                                </button>
+                                <BusyButton className="btn sm" disabled={!!busy} busy={busy === 'send'} busyLabel="Sending…" onClick={() => void send()}>
+                                    <Icon name="mail" size={14} /> Email me a code
+                                </BusyButton>
                             )}
                         </div>
                     )}
@@ -212,16 +213,16 @@ export const CoachConfirmEmail = ({ c }: { c: Client }) => {
     };
     if (verified)
         return c.emailVerified?.how === 'coach' ? (
-            <button className="linkbtn evcoach" disabled={busy} onClick={() => void apply(false)} title="Undo your confirmation">
+            <BusyButton className="linkbtn evcoach" busy={busy} busyLabel="Saving…" onClick={() => void apply(false)} title="Undo your confirmation">
                 Undo
-            </button>
+            </BusyButton>
         ) : null;
     return ask ? (
         <span className="evcoachask">
             <small>Only if {first} told you this address is right.</small>
-            <button className="btn sm primary" disabled={busy} onClick={() => void apply(true)}>
-                {busy ? 'Saving…' : 'Yes, confirm'}
-            </button>
+            <BusyButton className="btn sm primary" busy={busy} busyLabel="Saving…" onClick={() => void apply(true)}>
+                Yes, confirm
+            </BusyButton>
             <button className="btn sm ghost" onClick={() => setAsk(false)}>
                 Cancel
             </button>

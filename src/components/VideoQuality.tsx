@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
 import { Icon } from '../ui';
+import { BusyButton, LoadingBlock } from './Busy';
 import { DEFAULT_POLICY, fromPolicy, gbPerHour, LEVEL_NAMES, localPolicy, saveLocalPolicy, setServerQuality, type EffectiveQuality, type Level, type VideoPolicy } from '../video/quality';
 
 const MODES: Array<{ id: VideoPolicy['mode']; title: string; sub: string }> = [
@@ -71,6 +72,7 @@ export const VideoQuality = () => {
     const set = (patch: Partial<VideoPolicy>) => setP((x) => ({ ...x, ...patch }));
     const free = provider === 'Cloudflare' ? 1000 : provider === 'Metered' ? 20 : null;
     const hoursFor = (l: Level) => Math.round(p.budgetGB / (2 * gbPerHour(l)));
+    if (cloud && !saved && !err) return <LoadingBlock label="Loading video quality…" rows={3} />;
 
     return (
         <div className="settings">
@@ -178,9 +180,9 @@ export const VideoQuality = () => {
                     </span>
                 )}
                 <button className="btn ghost" disabled={!dirty || busy} onClick={() => saved && setP(saved)}>Undo changes</button>
-                <button className="btn primary" disabled={!dirty || busy} onClick={() => void save()}>
+                <BusyButton className="btn primary" disabled={!dirty} busy={busy} busyLabel="Saving…" onClick={() => void save()}>
                     <Icon name="check" size={15} /> Save
-                </button>
+                </BusyButton>
             </div>
         </div>
     );

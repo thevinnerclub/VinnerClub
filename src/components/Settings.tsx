@@ -12,6 +12,8 @@ import { Icon } from '../ui';
 import { ReportSettingsCard } from './SendDoc';
 import { checkIce, type IceCheck } from '../video/iceCheck';
 import { SystemPage } from './SystemPage';
+import { BusyButton } from './Busy';
+import { SystemDesign } from './SystemDesign';
 import { UsagePage } from './UsagePage';
 import { MetricsPage } from './MetricsPage';
 import { VideoQuality } from './VideoQuality';
@@ -106,9 +108,9 @@ const CallCheck = () => {
                 <span className="muted" style={{ fontSize: 13 }}>
                     {r ? `Checked in ${(r.ms / 1000).toFixed(1)} s from this device.` : 'Takes a few seconds. Try it once on Wi-Fi and once on mobile data.'}
                 </span>
-                <button className="btn sm" onClick={() => void run()} disabled={busy}>
-                    <Icon name="video" size={14} /> {busy ? 'Checking' : r ? 'Check again' : 'Check call connection'}
-                </button>
+                <BusyButton className="btn sm" onClick={() => void run()} busy={busy} busyLabel="Checking…">
+                    <Icon name="video" size={14} /> {r ? 'Check again' : 'Check call connection'}
+                </BusyButton>
             </div>
             {r && (
                 <ul className="cclist">
@@ -352,7 +354,7 @@ const GeneralSettings = ({ part }: { part: GeneralPart }) => {
 };
 
 // ---- Tabs, in two groups: coaching (Navin) and technical (Amit; Navin can open them too). ----
-export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'connect' | 'team' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps' | 'metrics';
+export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'connect' | 'team' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps' | 'metrics' | 'design';
 const TAB_KEY = 'hybrix-settings-tab';
 interface TabDef {
     id: SettingsTab;
@@ -371,6 +373,7 @@ const TABS: TabDef[] = [
     { id: 'team', label: 'Team', icon: 'users', group: 'coach', sub: 'Who runs Vinner and their titles.' },
     { id: 'data', label: 'Data and backups', icon: 'clipboard', group: 'tech', sub: 'Backups, restore, and starting fresh.' },
     { id: 'system', label: 'System', icon: 'grid', group: 'tech', sub: 'Server, database, maintenance mode, activity log and security.' },
+    { id: 'design', label: 'System design', icon: 'share', group: 'tech', techOnly: true, sub: 'How Vinner is built: Vercel, Neon, GitHub, email and calls, with live status.' },
     { id: 'performance', label: 'Performance', icon: 'trendup', group: 'tech', sub: 'How fast Vinner loads for people.' },
     { id: 'usage', label: 'Usage', icon: 'chart', group: 'tech', sub: 'Data used by calls and the app this month.' },
     { id: 'metrics', label: 'Metrics', icon: 'chart', group: 'tech', techOnly: true, sub: 'Usage across logins, clients, calls, emails and errors.' },
@@ -516,6 +519,7 @@ export const Settings = () => {
                 {tab === 'metrics' && <MetricsPage />}
                 {tab === 'video' && <VideoQuality />}
                 {tab === 'system' && <SystemPage />}
+                {tab === 'design' && <SystemDesign />}
                 {tab === 'data' && <DataPage />}
                 {tab === 'apps' && <AppBuilds />}
                 </>

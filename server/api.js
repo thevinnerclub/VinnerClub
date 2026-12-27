@@ -8,6 +8,7 @@
 //   GET  /api/usage?month=YYYY-MM    admin or tech: data moved by calls and the app, call quality, video budget
 //   POST /api/usage/call             signed in: { reports: [...] } call statistics measured on this device
 //   GET  /api/metrics?days=30        technical admin only: logins, active people, clients, calls, emails, errors, database
+//   GET  /api/system/architecture    technical admin only: live status per service for the System design diagram (no secrets)
 //   POST /api/auth/logout            signed in: records the sign-out in the activity log
 //   GET  /api/video/policy           signed in: the video quality rules in force right now
 //   POST /api/video/policy           admin or tech: change the rules { mode, budgetGB, maxLevel, tileAware, hiddenLow }
@@ -50,6 +51,7 @@
 import { adminFrom, adminVer, checkLogin, clientVer, limiter, newLogin, newSession, randomSecret, readToken, signToken, techFrom, techVer, verifySecret } from './auth.js';
 import { createUsage, monthOf } from './usage.js';
 import { buildMetrics, clampDays } from './metrics.js';
+import { architectureStatus } from './architecture.js';
 import { createPerf } from './perf.js';
 import { geocode, reverseGeocode } from './geocode.js';
 import { createReminders } from './reminders.js';
@@ -1122,6 +1124,10 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 return json(200, { ...next, techUsername: tech.username, techDefaultPassword: !env.HYBRIX_TECH_PASSWORD && !env.VITE_TECH_PASSWORD });
             }
 
+            if (path === '/api/system/architecture' && method === 'GET') {
+                if (!who.tech) return json(403, { error: 'The system design is for the technical admin.' });
+                return json(200, await architectureStatus({ store, env, apps }));
+            }
             if (path === '/api/metrics' && method === 'GET') {
                 if (!who.tech) return json(403, { error: 'Metrics are for the technical admin.' });
                 const days = clampDays(query.days);

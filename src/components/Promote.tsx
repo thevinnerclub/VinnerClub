@@ -8,6 +8,7 @@ import { uid, type PromoMessage, type PromoSettings } from '../data';
 import { CHANNELS, fill, fillCtx, MESSAGES, plansRows, type MsgChannel } from '../promoTemplates';
 import { useStore } from '../store';
 import { Field, Icon } from '../ui';
+import { BusyButton } from './Busy';
 
 type Tab = 'logos' | 'posts' | 'messages';
 const isLocal = (u: string) => /\/\/(localhost|127\.0\.0\.1|192\.168\.|10\.|\[::1\])/.test(u);
@@ -139,9 +140,9 @@ const LogoKit = ({ ctx }: { ctx: BrandCtx }) => {
                 <span className="muted">
                     {LOGOS.length} files · PNG for everyday use, SVG for printers, PDF letterhead
                 </span>
-                <button className="btn primary" disabled={!!busy} onClick={() => void all()}>
-                    <Icon name="download" size={15} /> {busy === 'all' ? 'Preparing…' : 'Download all (.zip)'}
-                </button>
+                <BusyButton className="btn primary" disabled={!!busy} busy={busy === 'all'} busyLabel="Preparing…" onClick={() => void all()}>
+                    <Icon name="download" size={15} /> Download all (.zip)
+                </BusyButton>
             </div>
             <div className="prmgrid">
                 {LOGOS.map((a) => (
@@ -156,22 +157,24 @@ const LogoKit = ({ ctx }: { ctx: BrandCtx }) => {
                             </small>
                         </div>
                         <div className="prmbtns">
-                            <button
+                            <BusyButton
                                 className="btn sm primary"
                                 disabled={!!busy}
+                                busy={busy === a.id}
+                                busyLabel="PNG"
                                 onClick={() => void run(a.id, async () => saveBlob(await svgToPng(svgs[a.id], a.w, a.h), name(a.id, 'png')))}
                             >
-                                <Icon name="download" size={13} /> {busy === a.id ? '…' : 'PNG'}
-                            </button>
+                                <Icon name="download" size={13} /> PNG
+                            </BusyButton>
                             {a.svgOk && (
                                 <button className="btn sm" onClick={() => saveBlob(new Blob([svgs[a.id]], { type: 'image/svg+xml' }), name(a.id, 'svg'))}>
                                     SVG
                                 </button>
                             )}
                             {a.pdf && (
-                                <button className="btn sm" disabled={!!busy} onClick={() => void run(`${a.id}-pdf`, async () => saveBlob(await letterhead(), 'hybrix-letterhead.pdf'))}>
+                                <BusyButton className="btn sm" disabled={!!busy} busy={busy === `${a.id}-pdf`} busyLabel="PDF" onClick={() => void run(`${a.id}-pdf`, async () => saveBlob(await letterhead(), 'hybrix-letterhead.pdf'))}>
                                     PDF
-                                </button>
+                                </BusyButton>
                             )}
                         </div>
                     </div>

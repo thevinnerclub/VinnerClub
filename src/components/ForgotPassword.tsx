@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
 import { Modal } from '../ui';
+import { BusyButton } from './Busy';
 
 export const ForgotPassword = ({ initialUser = '', onClose }: { initialUser?: string; onClose: () => void }) => {
     const { notify } = useStore();
@@ -52,13 +53,13 @@ export const ForgotPassword = ({ initialUser = '', onClose }: { initialUser?: st
                         Cancel
                     </button>
                     {step === 1 ? (
-                        <button className="btn primary" onClick={ask} disabled={busy}>
-                            {busy ? 'Sending' : 'Email me a code'}
-                        </button>
+                        <BusyButton className="btn primary" onClick={ask} busy={busy} busyLabel="Sending…">
+                            Email me a code
+                        </BusyButton>
                     ) : (
-                        <button className="btn primary" onClick={confirm} disabled={busy}>
-                            {busy ? 'Saving' : 'Set new password'}
-                        </button>
+                        <BusyButton className="btn primary" onClick={confirm} busy={busy} busyLabel="Saving…">
+                            Set new password
+                        </BusyButton>
                     )}
                 </>
             }

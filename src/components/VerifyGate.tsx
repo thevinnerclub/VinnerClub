@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, request } from '../cloud/api';
 import { useNow, useStore } from '../store';
 import { Icon } from '../ui';
+import { BusyButton, InlineLoading } from './Busy';
 
 interface VStatus {
     email: string;
@@ -17,7 +18,7 @@ export const VerifyGate = () => {
     const [st, setSt] = useState<VStatus | null>(null);
     const [step, setStep] = useState<'idle' | 'sent'>('idle');
     const [code, setCode] = useState('');
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState('');
     const [err, setErr] = useState('');
     const [locked, setLocked] = useState(false);
     const [resendAt, setResendAt] = useState(0);
@@ -32,19 +33,19 @@ export const VerifyGate = () => {
             .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : String(e)));
     }, [verifyDone]);
 
-    const run = async (f: () => Promise<void>) => {
-        setBusy(true);
+    const run = async (what: string, f: () => Promise<void>) => {
+        setBusy(what);
         setErr('');
         try {
             await f();
         } catch (e) {
             setErr(e instanceof ApiError ? e.message : String(e));
         } finally {
-            setBusy(false);
+            setBusy('');
         }
     };
     const send = () =>
-        run(async () => {
+        run('send', async () => {
             try {
                 await request('/api/verify/code/send', { method: 'POST', body: {}, timeout: 20000 });
             } catch (e) {
@@ -58,7 +59,7 @@ export const VerifyGate = () => {
             setStep('sent');
         });
     const check = () =>
-        run(async () => {
+        run('check', async () => {
             try {
                 await request('/api/verify/code/check', { method: 'POST', body: { code } });
             } catch (e) {
@@ -76,7 +77,7 @@ export const VerifyGate = () => {
                 <h1>
                     <Icon name="mail" size={20} /> Confirm your email
                 </h1>
-                {!st && !err && <p className="muted">Checking…</p>}
+                {!st && !err && <p className="muted"><InlineLoading label="Checking…" /></p>}
                 {st && !gmail && <p className="muted">Your account is waiting for approval from your coach. You can use Vinner once it is approved.</p>}
                 {st && gmail && (
                     <>
@@ -84,9 +85,9 @@ export const VerifyGate = () => {
                             Confirm that <b>{st.email}</b> is yours. We send a 6-digit code to it. The code works for 10 minutes.
                         </p>
                         {step === 'idle' ? (
-                            <button className="btn primary" disabled={busy} onClick={() => void send()}>
-                                {busy ? 'Sending…' : 'Email me a code'}
-                            </button>
+                            <BusyButton className="btn primary" busy={busy === 'send'} busyLabel="Sending…" onClick={() => void send()}>
+                                Email me a code
+                            </BusyButton>
                         ) : (
                             <>
                                 {locked ? (
@@ -97,13 +98,13 @@ export const VerifyGate = () => {
                                     </div>
                                 )}
                                 {!locked && (
-                                    <button className="btn primary" disabled={busy || code.length !== 6} onClick={() => void check()}>
-                                        {busy ? 'Checking…' : 'Confirm'}
-                                    </button>
+                                    <BusyButton className="btn primary" disabled={!!busy || code.length !== 6} busy={busy === 'check'} busyLabel="Checking…" onClick={() => void check()}>
+                                        Confirm
+                                    </BusyButton>
                                 )}
-                                <button className="btn ghost" disabled={busy || wait > 0} onClick={() => void send()}>
+                                <BusyButton className="btn ghost" disabled={!!busy || wait > 0} busy={busy === 'send'} busyLabel="Sending…" onClick={() => void send()}>
                                     {wait > 0 ? `Send again in ${wait}s` : locked ? 'Send a new code' : 'Send again'}
-                                </button>
+                                </BusyButton>
                             </>
                         )}
                     </>

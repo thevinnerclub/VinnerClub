@@ -5,6 +5,7 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
 import { Icon } from '../ui';
+import { LoadingBlock } from './Busy';
 
 interface P3 { p50: number | null; p75: number | null; p95: number | null }
 interface PerfData {
@@ -76,7 +77,7 @@ export const PerformancePage = () => {
                 <span className="muted" style={{ fontSize: 13 }}>Real visitors, measured in their browsers · times shown for 3 out of 4 visits</span>
             </div>
             {err && <div className="sysbad" role="alert">Couldn't load performance: {err}</div>}
-            {!d && !err && <p className="muted">Loading…</p>}
+            {!d && !err && <LoadingBlock label="Loading performance…" rows={4} />}
             {d && v && t && (
                 <>
                     <div className="ustiles">

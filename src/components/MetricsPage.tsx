@@ -6,6 +6,7 @@ import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
 import { Icon } from '../ui';
 import { fmtBytes } from './UsagePage';
+import { LoadingBlock } from './Busy';
 
 interface DayN { day: string; n: number }
 interface Metrics {
@@ -75,7 +76,7 @@ export const MetricsPage = () => {
                 {m && <span className="muted" style={{ fontSize: 13 }}>{m.range.from} to {m.range.to} · India time</span>}
             </div>
             {err && <div className="sysbad" role="alert">Couldn't load metrics: {err}</div>}
-            {!m && !err && <p className="muted">Loading…</p>}
+            {!m && !err && <LoadingBlock label="Loading metrics…" rows={4} />}
             {m && (
                 <>
                     <div className="ustiles">

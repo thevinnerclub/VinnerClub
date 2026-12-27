@@ -6,6 +6,7 @@ import { LEAD_CHOICES, notifyOf, type NotifySettings } from '../data';
 import { addNotif, dueReminders, isDone, markAllRead, markDone, markRead, clearNotifs, nextReminder, scanEvents, settleNotifs, stillOpen, useNotifs, type Due, type Notif, type NotifKind } from '../notify';
 import { enablePush, pushIsOn, pushSupported, needsHomeScreen } from '../cloud/push';
 import { ApiError, request } from '../cloud/api';
+import { BusyButton } from './Busy';
 import { useStore } from '../store';
 import { Avatar, fmtDay, fmtTime, Icon } from '../ui';
 
@@ -308,6 +309,7 @@ export const ReminderSettings = () => {
     };
     const [pushState, setPushState] = useState(pushIsOn() ? 'on' : '');
     const [busy, setBusy] = useState(false);
+    const [testing, setTesting] = useState(false);
     const next = nextReminder(state.sessions, state.notify);
     const nextWho = next ? (next.s.groupId ? next.s.groupName || 'Group class' : state.clients.find((c) => c.id === next.s.clientId)?.name ?? 'Client') : '';
     const toggleLead = (m: number) => {
@@ -323,11 +325,14 @@ export const ReminderSettings = () => {
         notify(r === 'on' ? 'Alerts are on for this device' : r === 'denied' ? 'Alerts are blocked in this browser. Allow notifications in the site settings.' : r === 'homescreen' ? 'On iPhone, add Vinner to the Home Screen first, then turn alerts on there.' : r === 'noserver' ? 'Alerts need the Vinner server running.' : "Couldn't turn alerts on.");
     };
     const test = async () => {
+        setTesting(true);
         try {
             const r = await request<{ sent: number; serverReminders: boolean }>('/api/reminders/test', { method: 'POST', body: {} });
             notify(r.sent ? `Test sent to ${r.sent} ${r.sent === 1 ? 'device' : 'devices'}` : 'No device has alerts turned on yet.');
         } catch (e) {
             notify(e instanceof ApiError ? e.message : "Couldn't send a test.");
+        } finally {
+            setTesting(false);
         }
     };
     return (
@@ -383,9 +388,9 @@ export const ReminderSettings = () => {
                                 <i /> {pushState === 'on' ? 'On for this device' : !pushSupported() ? "This browser can't receive alerts" : needsHomeScreen() ? 'iPhone: add Vinner to the Home Screen first' : 'Not on for this device yet'}
                             </span>
                             {pushState !== 'on' && pushSupported() && (
-                                <button className="btn sm primary" disabled={busy} onClick={() => void turnOn()}><Icon name="bell" size={14} /> Turn on for this device</button>
+                                <BusyButton className="btn sm primary" busy={busy} busyLabel="Turning on…" onClick={() => void turnOn()}><Icon name="bell" size={14} /> Turn on for this device</BusyButton>
                             )}
-                            <button className="btn sm" onClick={() => void test()}>Send a test</button>
+                            <BusyButton className="btn sm" busy={testing} busyLabel="Sending…" onClick={() => void test()}>Send a test</BusyButton>
                         </div>
                     )}
                     <button className="btn sm ghost" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => chime()}><Icon name="volume" size={14} /> Hear the chime</button>

@@ -62,6 +62,7 @@ const GuestJoin = lazy(() => import('./components/GuestJoin'));
 const isJoin = () => /^#join(\/|$)/i.test(window.location.hash);
 import { noteApiFail, startPerf } from './perf';
 import { onApiFail } from './cloud/api';
+import { FullLoader, GlobalBusy } from './components/Busy';
 
 startPerf();
 onApiFail(noteApiFail);
@@ -75,18 +76,24 @@ export const App = () => {
     }, []);
     if (join)
         return (
-            <Suspense fallback={<div role="status" aria-label="Loading" style={{ position: 'fixed', inset: 0, background: '#0F1418' }} />}>
-                <GuestJoin />
-            </Suspense>
+            <>
+                <GlobalBusy />
+                <Suspense fallback={<FullLoader />}>
+                    <GuestJoin />
+                </Suspense>
+            </>
         );
     return (
-        <StoreProvider>
-            <CallProvider>
-                <GuestHost>
-                    <Shell />
-                </GuestHost>
-            </CallProvider>
-        </StoreProvider>
+        <>
+            <GlobalBusy />
+            <StoreProvider>
+                <CallProvider>
+                    <GuestHost>
+                        <Shell />
+                    </GuestHost>
+                </CallProvider>
+            </StoreProvider>
+        </>
     );
 };
 

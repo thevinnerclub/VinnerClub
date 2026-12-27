@@ -5,6 +5,7 @@ import { isEmailVerified, type Client } from '../data';
 import { useStore } from '../store';
 import { fmtDay, fmtTime, Icon } from '../ui';
 import { Callout, CardHead, SwitchRow } from './setCard';
+import { BusyButton, LoadingBlock } from './Busy';
 
 interface EmailSettings {
     on: boolean;
@@ -46,6 +47,7 @@ export const EmailSettingsCard = () => {
             <section className="card xscard">
                 <CardHead icon={icon} title={title} sub={sub} status={dataMode !== 'cloud' ? 'Needs the server' : err ? 'Error' : 'Loading…'} tone={err ? 'bad' : 'muted'} />
                 {err && <Callout tone="bad">{err}</Callout>}
+                {!err && dataMode === 'cloud' && <LoadingBlock label="Loading email settings…" rows={2} />}
             </section>
         );
     const s = d.settings;
@@ -168,9 +170,9 @@ export const EmailSettingsCard = () => {
             )}
             <div className="xsfoot">
                 {mine && d.canSend && (
-                    <button className="btn sm" disabled={busy} onClick={() => void test()}>
-                        <Icon name="send" size={14} /> {busy ? 'Sending…' : 'Send me a sample'}
-                    </button>
+                    <BusyButton className="btn sm" busy={busy} busyLabel="Sending…" onClick={() => void test()}>
+                        <Icon name="send" size={14} /> Send me a sample
+                    </BusyButton>
                 )}
                 <span className="sp" />
                 <button className="btn sm ghost" onClick={() => void load()}>

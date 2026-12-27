@@ -8,6 +8,7 @@ import { ApiError } from '../cloud/api';
 import { useStore } from '../store';
 import { Icon } from '../ui';
 import { GeoMap, mapCss } from './GeoMap';
+import { BusyButton } from './Busy';
 
 type Spot = { lat: number; lng: number; z: number };
 /** The pin no longer matches the address it was set for. */
@@ -277,9 +278,9 @@ export const LocationPicker = ({
                 <button type="button" className="btn sm primary" onClick={() => setPinning(true)}>
                     <Icon name="pin" size={14} /> {geo?.source === 'pin' ? 'Move the exact pin' : 'Pin exact location'}
                 </button>
-                <button type="button" className="btn sm" disabled={busy} onClick={() => void find()}>
-                    <Icon name="search" size={14} /> {busy ? 'Searching…' : 'Find from address'}
-                </button>
+                <BusyButton type="button" className="btn sm" busy={busy} busyLabel="Searching…" onClick={() => void find()}>
+                    <Icon name="search" size={14} /> Find from address
+                </BusyButton>
                 {geo && (
                     <button type="button" className="btn sm ghost" onClick={() => (onChange(undefined), setMsg(''))}>
                         <Icon name="x" size={14} /> Remove from map

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { enablePush, needsHomeScreen, pushIsOn, pushSupported } from '../cloud/push';
 import { ApiError, request } from '../cloud/api';
+import { BusyButton, LoadingBlock } from './Busy';
 import { useStore } from '../store';
 import { fmtDay, fmtTime, Icon } from '../ui';
 
@@ -36,6 +37,7 @@ export const SecurityAlerts = () => {
     const [d, setD] = useState<SecRes | null>(null);
     const [err, setErr] = useState('');
     const [busy, setBusy] = useState(false);
+    const [testing, setTesting] = useState(false);
     const [here, setHere] = useState(pushIsOn());
     const load = async () => {
         try {
@@ -69,15 +71,18 @@ export const SecurityAlerts = () => {
         void load();
     };
     const test = async () => {
+        setTesting(true);
         try {
             const r = await request<{ sent: number }>('/api/security/test', { method: 'POST', body: {} });
             notify(r.sent ? `Test alert sent to ${r.sent} ${r.sent === 1 ? 'device' : 'devices'}` : 'No device has alerts turned on yet.');
         } catch (e) {
             notify(e instanceof ApiError ? e.message : "Couldn't send a test.");
+        } finally {
+            setTesting(false);
         }
     };
     if (err) return <section className="syscard" style={{ marginTop: 12 }}><h3><Icon name="lock" size={16} /> Security alerts</h3><p style={{ color: 'var(--bad)' }}>{err}</p></section>;
-    if (!d) return null;
+    if (!d) return <section className="syscard" style={{ marginTop: 12 }}><LoadingBlock label="Loading security alerts…" rows={1} /></section>;
     const s = d.settings;
     const off = !s.on;
     return (
@@ -95,10 +100,10 @@ export const SecurityAlerts = () => {
                     <Icon name="bell" size={15} /> <b>{d.devices} {d.devices === 1 ? 'device' : 'devices'}</b> {here ? '· this one included' : '· not this one'}
                 </span>
                 {!here && pushSupported() && (
-                    <button className="btn sm primary" disabled={busy} onClick={() => void turnOn()}>{busy ? 'Turning on…' : 'Alert this device'}</button>
+                    <BusyButton className="btn sm primary" busy={busy} busyLabel="Turning on…" onClick={() => void turnOn()}>Alert this device</BusyButton>
                 )}
                 {!pushSupported() && <small className="muted">{needsHomeScreen() ? 'On iPhone, add Vinner to the Home Screen first.' : 'This browser can’t show alerts.'}</small>}
-                {d.devices > 0 && <button className="btn sm ghost" onClick={() => void test()}>Send a test</button>}
+                {d.devices > 0 && <BusyButton className="btn sm ghost" busy={testing} busyLabel="Sending…" onClick={() => void test()}>Send a test</BusyButton>}
             </div>
             <div className="secrows">
                 <div className="secrow">

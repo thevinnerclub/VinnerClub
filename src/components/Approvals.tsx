@@ -6,6 +6,7 @@ import type { AccessStatus } from '../data';
 import { useStore } from '../store';
 import { Icon } from '../ui';
 import { ShareLogin } from './ShareLogin';
+import { BusyButton } from './Busy';
 
 interface Item {
     id: string;
@@ -115,24 +116,24 @@ export const Approvals = () => {
                             <span className={`apvchip ${it.status}`}>{LABEL[it.status]}</span>
                             <div className="apvbtns">
                                 {it.status === 'pending' && !it.isGmail && (
-                                    <button className="btn sm primary" disabled={!!busy} onClick={() => void act(it, 'approve')}>
-                                        {busy === `${it.id}:approve` ? 'Approving…' : 'Approve'}
-                                    </button>
+                                    <BusyButton className="btn sm primary" disabled={!!busy} busy={busy === `${it.id}:approve`} busyLabel="Approving…" onClick={() => void act(it, 'approve')}>
+                                        Approve
+                                    </BusyButton>
                                 )}
                                 {it.status === 'pending' && it.isGmail && (
-                                    <button className="btn sm" disabled={!!busy} onClick={() => void act(it, 'verify')}>
+                                    <BusyButton className="btn sm" disabled={!!busy} busy={busy === `${it.id}:verify`} busyLabel="Saving…" onClick={() => void act(it, 'verify')}>
                                         Mark verified
-                                    </button>
+                                    </BusyButton>
                                 )}
                                 {(it.status === 'pending' || it.status === 'approved' || it.status === 'verified') && (
-                                    <button className="btn sm ghost" disabled={!!busy} onClick={() => void act(it, 'reject')}>
+                                    <BusyButton className="btn sm ghost" disabled={!!busy} busy={busy === `${it.id}:reject`} busyLabel="Rejecting…" onClick={() => void act(it, 'reject')}>
                                         Reject
-                                    </button>
+                                    </BusyButton>
                                 )}
                                 {it.status === 'rejected' && (
-                                    <button className="btn sm" disabled={!!busy} onClick={() => void act(it, 'reopen')}>
+                                    <BusyButton className="btn sm" disabled={!!busy} busy={busy === `${it.id}:reopen`} busyLabel="Reopening…" onClick={() => void act(it, 'reopen')}>
                                         Reopen
-                                    </button>
+                                    </BusyButton>
                                 )}
                             </div>
                         </div>

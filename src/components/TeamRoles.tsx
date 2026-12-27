@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, request } from '../cloud/api';
 import { useRoles, type Roles } from '../roles';
 import { ChangePassword } from './ChangePassword';
+import { BusyButton } from './Busy';
 import { useStore } from '../store';
 import { Avatar, Icon } from '../ui';
 
@@ -13,12 +14,14 @@ export const TeamRoles = () => {
     const { roles, loaded, error, save } = useRoles();
     const [draft, setDraft] = useState<Roles>(roles);
     const [busy, setBusy] = useState(false);
+    const [what, setWhat] = useState<'reset' | 'save' | ''>('');
     const [err, setErr] = useState('');
     const [changingPw, setChangingPw] = useState(false);
     const [newCoachPw, setNewCoachPw] = useState('');
     const resetCoach = async () => {
         if (!window.confirm(`Reset ${state.trainer.name.split(' ')[0]}'s password? A new one is made and ${state.trainer.name.split(' ')[0]} is signed out everywhere.`)) return;
         setBusy(true);
+        setWhat('reset');
         setErr('');
         try {
             const r = await request<{ password: string }>('/api/auth/reset/manual', { method: 'POST', body: { target: 'admin' } });
@@ -99,9 +102,9 @@ export const TeamRoles = () => {
                             <Icon name="lock" size={15} /> Change password
                         </button>
                         {isTech && (
-                            <button className="btn" disabled={busy} onClick={resetCoach}>
+                            <BusyButton className="btn" disabled={busy} busy={busy && what === 'reset'} busyLabel="Resetting…" onClick={resetCoach}>
                                 <Icon name="repeat" size={15} /> Reset {state.trainer.name.split(' ')[0]}'s password
-                            </button>
+                            </BusyButton>
                         )}
                     </div>
                     {newCoachPw && (
@@ -141,11 +144,14 @@ export const TeamRoles = () => {
                     {(error || err) && <p style={{ color: 'var(--bad)' }}>{err || error}</p>}
                     <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
                         <button className="btn ghost" disabled={!dirty || busy} onClick={() => setDraft(roles)}>Undo</button>
-                        <button
+                        <BusyButton
                             className="btn primary"
                             disabled={!dirty || busy || !loaded}
+                            busy={busy && what === 'save'}
+                            busyLabel="Saving…"
                             onClick={async () => {
                                 setBusy(true);
+                                setWhat('save');
                                 setErr('');
                                 try {
                                     await save(draft);
@@ -158,7 +164,7 @@ export const TeamRoles = () => {
                             }}
                         >
                             <Icon name="check" size={15} /> Save
-                        </button>
+                        </BusyButton>
                     </div>
                 </section>
             )}

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
 import { Avatar, fmtDay, fmtTime, Icon } from '../ui';
+import { BusyButton, LoadingBlock } from './Busy';
 
 type Tone = 'info' | 'good' | 'warn' | 'bad';
 interface Item {
@@ -190,6 +191,7 @@ export const ActivityPanel = () => {
                 </div>
                 {err && <p style={{ color: 'var(--bad)' }}>{err}</p>}
                 {!items.length && !busy && !err && <p className="muted">Nothing recorded yet.</p>}
+                {!items.length && busy && !err && <LoadingBlock label="Loading activity…" rows={3} />}
                 {days.map(([d, list]) => (
                     <div key={d} className="actday">
                         <div className="actdayh">{d}</div>
@@ -214,9 +216,9 @@ export const ActivityPanel = () => {
                     </div>
                 ))}
                 {more && (
-                    <button className="btn sm" disabled={busy} onClick={() => void load(type, next)} style={{ marginTop: 8 }}>
-                        {busy ? 'Loading…' : 'Show older'}
-                    </button>
+                    <BusyButton className="btn sm" busy={busy} busyLabel="Loading…" onClick={() => void load(type, next)} style={{ marginTop: 8 }}>
+                        Show older
+                    </BusyButton>
                 )}
             </section>
         </div>

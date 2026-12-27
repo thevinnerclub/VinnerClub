@@ -3,6 +3,7 @@
 // 2. Name, mobile, optional email and note, the PIN, and a camera check.
 // 3. Ask to join and wait for the coach. 4. The call: the coach's video, your own, and the current exercise.
 import { PhoneInput, phoneError } from './PhoneInput';
+import { BusyButton } from './Busy';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { PeerCall } from '../video/PeerCall';
 import { SignalClient, type GuestMsg } from '../video/SignalClient';
@@ -620,9 +621,9 @@ export default function GuestJoin() {
                         </label>
                         )}
                         {err && <p className="gjerr">{err}</p>}
-                        <button className="gjbtn primary gjwide" type="submit" disabled={busy}>
-                            {busy ? 'Sending…' : info?.access === 'open' ? 'Join now' : 'Ask to join'}
-                        </button>
+                        <BusyButton className="gjbtn primary gjwide" type="submit" busy={busy} busyLabel="Sending…">
+                            {info?.access === 'open' ? 'Join now' : 'Ask to join'}
+                        </BusyButton>
                     </form>
                 )}
             </div>,

@@ -11,6 +11,7 @@ import { buzz } from '../mobile';
 import { useStore } from '../store';
 import { Avatar, fmtTime, Icon } from '../ui';
 import { useCalls } from './CallProvider';
+import { BusyButton } from '../components/Busy';
 import { enablePush, needsHomeScreen, pushIsOn, pushSupported, testPush, type PushResult } from '../cloud/push';
 import { audioContext, soundReady } from './useSpeaking';
 
@@ -412,9 +413,9 @@ export const AlertsPrompt = () => {
             {res !== 'on' && (
                 <span className="alertsbtns">
                     {!homescreen && (
-                        <button className="btn primary sm" disabled={busy} onClick={() => void turnOn()}>
-                            {busy ? 'Turning on' : res ? 'Try again' : 'Turn on'}
-                        </button>
+                        <BusyButton className="btn primary sm" busy={busy} busyLabel="Turning on…" onClick={() => void turnOn()}>
+                            {res ? 'Try again' : 'Turn on'}
+                        </BusyButton>
                     )}
                     <button className="btn ghost sm" onClick={hide}>
                         Not now

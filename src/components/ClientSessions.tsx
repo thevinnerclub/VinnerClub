@@ -21,6 +21,7 @@ import { SessionHistory } from './SessionHistory';
 import { AskSessionModal, askCss, MyAsks } from './SessionAsks';
 import { ScheduleSendModal } from './SendDoc';
 import { useState } from 'react';
+import { BusyButton } from './Busy';
 import { lookOf, type Session } from '../data';
 
 const timeOf = (ms: number) => fmtTime(new Date(ms).toISOString());
@@ -155,9 +156,9 @@ export const ClientSessions = ({ clientId }: { clientId: string }) => {
                                     {current && current.status === 'scheduled' && !isOpen && <ChangeNote s={current} coach={coach} />}
                                     <JoinStatus js={js} coach={coach} offline={calls.signalStatus === 'reconnecting'} />
                                     <div className="row nextacts" style={{ marginTop: 12 }}>
-                                        <button className="btn primary" disabled={!isOpen || calls.mediaState === 'starting'} onClick={() => void calls.openClientCall()}>
+                                        <BusyButton className="btn primary" disabled={!isOpen} busy={calls.mediaState === 'starting'} busyLabel="Starting camera…" onClick={() => void calls.openClientCall()}>
                                             <Icon name="video" size={16} /> Join video call
-                                        </button>
+                                        </BusyButton>
                                         {isOpen && <span className="muted" style={{ fontSize: 13 }}>Opens here in Vinner with your camera and microphone</span>}
                                         {!isOpen && current && current.status === 'scheduled' && (
                                             <>
@@ -275,9 +276,9 @@ export const ClientSessions = ({ clientId }: { clientId: string }) => {
                         <span>
                             <span className="livedot" /> {coach} is live now
                         </span>
-                        <button className="btn primary" disabled={calls.mediaState === 'starting'} onClick={() => void calls.openClientCall()}>
+                        <BusyButton className="btn primary" busy={calls.mediaState === 'starting'} busyLabel="Starting camera…" onClick={() => void calls.openClientCall()}>
                             <Icon name="video" size={17} /> Join
-                        </button>
+                        </BusyButton>
                     </div>
                 </>
             )}

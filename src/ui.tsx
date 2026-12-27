@@ -45,6 +45,17 @@ button{font:inherit}
 .btn.danger{color:var(--bad)}
 .btn.sm{height:28px;padding:0 9px;font-size:13px}
 .btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.isbusy:disabled{opacity:1;cursor:progress;filter:saturate(.85)}
+.vload{display:inline-flex;flex:none;line-height:0}
+.busyhint{font-size:12.5px;color:var(--muted);line-height:1.35;flex-basis:100%}
+.busyblock{display:flex;flex-direction:column;gap:12px;padding:6px 0}
+.busytop{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.busyrows{display:flex;flex-direction:column;gap:8px}
+.busyrows i{display:block;height:46px;border-radius:10px;background:linear-gradient(90deg,var(--line2) 0%,color-mix(in srgb,var(--line2) 55%,#fff) 50%,var(--line2) 100%);background-size:200% 100%;animation:busyShim 1.2s ease-in-out infinite}
+@keyframes busyShim{from{background-position:100% 0}to{background-position:-100% 0}}
+.busyinline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){.busyrows i{animation:none}}
+.hx-nomotion .busyrows i{animation:none}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field label{font-size:12.5px;color:var(--muted);font-weight:500}
 .input{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;min-width:0;width:100%}

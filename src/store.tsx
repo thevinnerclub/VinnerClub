@@ -10,6 +10,7 @@ import { DATA_MODE } from './cloud/config';
 import { clearCache, CloudSync, type SyncInfo } from './cloud/sync';
 import { disablePush } from './cloud/push';
 import { Logo } from './ui';
+import { SLOW_HINT, useSlow } from './components/Busy';
 import { PhotoCtx } from './photos';
 import { buildSeed, migrateState, tidySessions, type AppState, type Client, type Template } from './data';
 
@@ -109,13 +110,16 @@ const boxStyle = { minHeight: '100dvh', display: 'grid', placeItems: 'center', b
 const btnStyle = { marginTop: 14, marginInline: 6, padding: '10px 16px', borderRadius: 10, border: '1px solid #334155', background: '#1e293b', color: '#fff', font: 'inherit', cursor: 'pointer' } as const;
 
 /** Shown while connecting or loading, before the app's own styles exist. */
-const BootScreen = ({ message, error, onRetry, onSignOut }: { message: string; error?: string; onRetry?: () => void; onSignOut?: () => void }) => (
-    <div style={boxStyle} role="status" aria-live="polite">
+const BootScreen = ({ message, error, onRetry, onSignOut }: { message: string; error?: string; onRetry?: () => void; onSignOut?: () => void }) => {
+    const slow = useSlow(!error);
+    return (
+    <div style={boxStyle} role="status" aria-live="polite" aria-busy={!error}>
         <div>
             <div style={{ display: 'inline-block' }}>
                 <Logo size={72} motion={error ? undefined : 'loop'} title="Vinner" />
             </div>
             <p style={{ marginTop: 14, fontSize: 15 }}>{message}</p>
+            {slow && <p style={{ color: '#AFBAD0', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{SLOW_HINT}</p>}
             {error && <p style={{ color: '#fca5a5', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{error}</p>}
             {onRetry && (
                 <button style={btnStyle} onClick={onRetry}>
@@ -129,7 +133,8 @@ const BootScreen = ({ message, error, onRetry, onSignOut }: { message: string; e
             )}
         </div>
     </div>
-);
+    );
+};
 
 const API_KEY = 'hybrix-has-api';
 const rememberedApi = () => {
@@ -160,7 +165,8 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         if (DATA_MODE === 'local') return;
         let on = true;
-        void checkHealth(mode === 'checking' ? 1500 : 8000).then((h) => {
+        // First visit: wait long enough for a sleeping database to wake (Neon free tier), or a real sign-in would hit the browser-only demo data
+        void checkHealth(mode === 'checking' ? 10000 : 8000).then((h) => {
             if (!on) return;
             rememberApi(!!h);
             if (h) setDb(h.db);

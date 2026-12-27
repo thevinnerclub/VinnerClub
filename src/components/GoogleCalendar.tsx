@@ -4,6 +4,7 @@ import { ApiError, request } from '../cloud/api';
 import { Callout, CardHead, Code, SwitchRow, type Tone } from './setCard';
 import { useStore } from '../store';
 import { fmtDay, fmtTime, Icon } from '../ui';
+import { BusyButton, LoadingBlock } from './Busy';
 
 interface Status {
     configured: boolean;
@@ -93,6 +94,7 @@ export const GoogleCalendarCard = () => {
                 {head(dataMode !== 'cloud' ? 'Needs the server' : err ? 'Error' : 'Loading…', err ? 'bad' : 'muted')}
                 {dataMode !== 'cloud' && <Callout tone="muted">Google signs in to the Vinner server, not this browser, so this needs the server running.</Callout>}
                 {err && <Callout tone="bad">{err}</Callout>}
+                {!err && dataMode === 'cloud' && <LoadingBlock label="Loading calendar settings…" rows={2} />}
             </section>
         );
 
@@ -173,9 +175,9 @@ export const GoogleCalendarCard = () => {
                         {st.upcoming ? ` ${st.upcoming} booked ${st.upcoming === 1 ? 'session' : 'sessions'} will be added right away.` : ''}
                     </p>
                     {st.canConnect ? (
-                        <button className="btn primary" disabled={!!busy} onClick={() => void connect()}>
-                            <Icon name="external" size={15} /> {busy === 'connect' ? 'Opening Google…' : 'Connect Google Calendar'}
-                        </button>
+                        <BusyButton className="btn primary" disabled={!!busy} busy={busy === 'connect'} busyLabel="Opening Google…" onClick={() => void connect()}>
+                            <Icon name="external" size={15} /> Connect Google Calendar
+                        </BusyButton>
                     ) : (
                         <small className="muted">Only Navin can connect his calendar.</small>
                     )}
@@ -221,9 +223,11 @@ export const GoogleCalendarCard = () => {
                             {lr && (lr.created || lr.updated || lr.removed) ? ` (${[lr.created && `${lr.created} added`, lr.updated && `${lr.updated} changed`, lr.removed && `${lr.removed} removed`].filter(Boolean).join(', ')})` : ''}
                         </span>
                         {st.canConnect && (
-                            <button
+                            <BusyButton
                                 className="btn sm"
-                                disabled={!!busy || !st.options.on}
+                                disabled={(!!busy && busy !== 'sync') || !st.options.on}
+                                busy={busy === 'sync'}
+                                busyLabel="Updating…"
                                 onClick={() =>
                                     void act('sync', '/api/google/sync', {}, (r: { result: { created: number; updated: number; removed: number; failed: number } }) => {
                                         const x = r.result;
@@ -235,8 +239,8 @@ export const GoogleCalendarCard = () => {
                                     })
                                 }
                             >
-                                <Icon name="repeat" size={13} /> {busy === 'sync' ? 'Updating…' : 'Update now'}
-                            </button>
+                                <Icon name="repeat" size={13} /> Update now
+                            </BusyButton>
                         )}
                     </div>
                     {st.status.lastError && (
@@ -266,9 +270,9 @@ export const GoogleCalendarCard = () => {
                         </div>
                     )}
                     {st.canConnect && (
-                        <button className="btn sm ghost gcaldis" disabled={!!busy} onClick={() => window.confirm('Disconnect Google Calendar? Events already added stay in the calendars.') && void act('dis', '/api/google/disconnect', {}, () => 'Google Calendar disconnected')}>
+                        <BusyButton className="btn sm ghost gcaldis" disabled={!!busy} busy={busy === 'dis'} busyLabel="Disconnecting…" onClick={() => window.confirm('Disconnect Google Calendar? Events already added stay in the calendars.') && void act('dis', '/api/google/disconnect', {}, () => 'Google Calendar disconnected')}>
                             Disconnect
-                        </button>
+                        </BusyButton>
                     )}
                 </>
             )}

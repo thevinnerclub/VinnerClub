@@ -6,6 +6,7 @@ import { useStore } from '../store';
 import { ActivityPanel, activityCss } from './ActivityLog';
 import { SecurityAlerts, securityCss } from './SecurityAlerts';
 import { Icon } from '../ui';
+import { BusyButton, LoadingBlock } from './Busy';
 
 declare const __HYBRIX_VERSION__: string;
 declare const __HYBRIX_BUILT__: string;
@@ -103,9 +104,9 @@ const MaintenanceCard = ({ m, onSaved }: { m: MaintLocal; onSaved: (m: MaintLoca
             )}
             {(m.active || scheduled) && m.message && <p className="sysmmsg">“{m.message}”</p>}
             {m.active || scheduled ? (
-                <button className="btn primary" disabled={busy} onClick={() => void save({ off: true }, 'Maintenance mode is off. Clients can use Vinner again.')}>
+                <BusyButton className="btn primary" busy={busy} busyLabel="Saving…" onClick={() => void save({ off: true }, 'Maintenance mode is off. Clients can use Vinner again.')}>
                     {m.active ? 'Turn off now' : 'Cancel the planned maintenance'}
-                </button>
+                </BusyButton>
             ) : (
                 <>
                     <div className="seg" role="group" aria-label="When">
@@ -133,9 +134,10 @@ const MaintenanceCard = ({ m, onSaved }: { m: MaintLocal; onSaved: (m: MaintLoca
                             </select>
                         </label>
                     </div>
-                    <button
+                    <BusyButton
                         className="btn primary"
-                        disabled={busy}
+                        busy={busy}
+                        busyLabel="Saving…"
                         onClick={() => {
                             if (mode === 'now') return void save({ on: true, message, endsAt: end(Date.now()) }, 'Maintenance mode is on');
                             const t = new Date(start).getTime();
@@ -144,7 +146,7 @@ const MaintenanceCard = ({ m, onSaved }: { m: MaintLocal; onSaved: (m: MaintLoca
                         }}
                     >
                         <Icon name="lock" size={15} /> {mode === 'now' ? 'Turn on now' : 'Plan it'}
-                    </button>
+                    </BusyButton>
                 </>
             )}
             {err && <p style={{ color: 'var(--bad)', fontSize: 13, margin: '6px 0 0' }}>{err}</p>}
@@ -200,6 +202,7 @@ export const SystemPage = () => {
                 <button className="btn sm" onClick={() => void load()}><Icon name="repeat" size={14} /> Refresh</button>
             </div>
             {err && <div className="sysbad" role="alert">Couldn't reach the server: {err}</div>}
+            {!info && !err && <LoadingBlock label="Loading system status…" rows={4} />}
             {info && (
                 <>
                     <MaintenanceCard m={info.maintenance} onSaved={(m) => setInfo({ ...info, maintenance: m })} />

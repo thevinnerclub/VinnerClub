@@ -14,6 +14,7 @@ import { Splash } from '../fun/Splash';
 import { themeCss } from '../fun/theme';
 import { useStore, type View } from '../store';
 import { Avatar, css, fmtDay, fmtTime, Icon, Logo } from '../ui';
+import { FullLoader, VLoader } from './Busy';
 import { mobileCss } from '../fun/mobileCss';
 import { reelCss } from '../fun/WorkoutReel';
 import { reelCardCss } from '../fun/ReelCard';
@@ -110,7 +111,10 @@ const usePrefetchPages = (on: boolean) => {
 
 /** Shown for the moment a page is loading. */
 const PageLoading = () => (
-    <div className="pageload" role="status" aria-label="Loading">
+    <div className="pageload" role="status" aria-label="Loading" aria-busy="true">
+        <span style={{ display: 'flex', justifyContent: 'center', padding: '6px 0' }}>
+            <VLoader size={28} />
+        </span>
         <i />
         <i />
         <i />
@@ -317,7 +321,7 @@ export const Shell = () => {
                 <style>{mobileCss}</style>
                 <style>{plusCss}</style>
                 <style>{landingCss}</style>
-                <Suspense fallback={<div role="status" aria-label="Loading" style={{ position: 'fixed', inset: 0, background: '#14181C' }} />}>
+                <Suspense fallback={<FullLoader />}>
                     {hash === '#login' || hash.startsWith('#session/') ? (
                         <LoginScreen onBack={() => setHash('')} />
                     ) : (
@@ -350,7 +354,7 @@ export const Shell = () => {
                 <style>{mobileCss}</style>
                 <style>{plusCss}</style>
                 <style>{landingCss}</style>
-                <Suspense fallback={<div role="status" aria-label="Loading" style={{ position: 'fixed', inset: 0, background: '#14181C' }} />}>
+                <Suspense fallback={<FullLoader />}>
                     <Landing signedIn onSignIn={() => setHash('')} onOpenPortal={() => setHash('')} />
                 </Suspense>
             </>
@@ -629,7 +633,7 @@ export const Shell = () => {
             {role.kind === 'client' && <MyColoursHost clientId={role.clientId} />}
             <ReportPrompt />
             {setupNeeded && isAdmin && (
-                <Suspense fallback={null}>
+                <Suspense fallback={<FullLoader delay={300} />}>
                     <DbSetup />
                 </Suspense>
             )}
@@ -651,7 +655,7 @@ export const Shell = () => {
                     </button>
                 </div>
             )}
-            <Suspense fallback={null}>
+            <Suspense fallback={<FullLoader delay={300} />}>
                 {themeEditorOpen && isTrainer && <ThemeSettings onClose={() => openThemeEditor(false)} />}
                 {logger && <WorkoutLogger key={`${logger.clientId}-${logger.sessionId ?? ''}-${logger.templateId ?? ''}`} req={logger} onClose={closeLogger} />}
             </Suspense>

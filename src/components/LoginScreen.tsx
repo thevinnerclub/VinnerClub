@@ -7,6 +7,7 @@ import { quoteOfDay } from '../fun/quotes';
 import { useNow, useStore } from '../store';
 import { Icon, Logo } from '../ui';
 import { ForgotPassword } from './ForgotPassword';
+import { BusyButton } from './Busy';
 
 export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
     const { state, signIn, dataMode } = useStore();
@@ -104,9 +105,9 @@ export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
                         Too many tries. Try again in {Math.ceil((lockUntil - now) / 1000)} seconds.
                     </div>
                 )}
-                <button className="btn primary" type="submit" disabled={busy || locked} style={{ width: '100%', height: 44 }}>
-                    <Icon name="lock" size={16} /> {busy ? 'Signing in' : 'Sign in'}
-                </button>
+                <BusyButton className="btn primary" type="submit" busy={busy} busyLabel="Signing in…" disabled={locked} style={{ width: '100%', height: 44 }}>
+                    <Icon name="lock" size={16} /> Sign in
+                </BusyButton>
                 <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
                     You stay signed in on this device for {SESSION_DAYS} days.{' '}
                     {dataMode === 'cloud' ? (

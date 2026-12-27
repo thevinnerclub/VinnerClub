@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
 import { Icon } from '../ui';
+import { LoadingBlock } from './Busy';
 import { LEVEL_NAMES, type EffectiveQuality, type Level, type VideoPolicy } from '../video/quality';
 
 interface Day { day: string; calls: number; sec: number; relayCalls: number; relayIn: number; relayOut: number; directIn: number; directOut: number; api: number; apiReq: number; files: number }
@@ -97,7 +98,7 @@ export const UsagePage = () => {
                 <span className="muted" style={{ fontSize: 13 }}>{monthName(month)} · India time</span>
             </div>
             {err && <div className="sysbad" role="alert">Couldn't load usage: {err}</div>}
-            {!r && !err && <p className="muted">Loading…</p>}
+            {!r && !err && <LoadingBlock label="Loading usage…" rows={4} />}
             {r && t && (
                 <>
                     <section className={`syscard usbudget t-${tone}`}>

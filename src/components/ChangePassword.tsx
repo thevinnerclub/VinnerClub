@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ApiError, request, saveToken, type CloudSession } from '../cloud/api';
 import { useStore } from '../store';
 import { Icon, Modal } from '../ui';
+import { BusyButton } from './Busy';
 
 export const ChangePassword = ({ onClose }: { onClose: () => void }) => {
     const { notify } = useStore();
@@ -40,9 +41,9 @@ export const ChangePassword = ({ onClose }: { onClose: () => void }) => {
                     <button className="btn" onClick={onClose}>
                         Cancel
                     </button>
-                    <button className="btn primary" onClick={save} disabled={busy}>
-                        {busy ? 'Saving' : 'Change password'}
-                    </button>
+                    <BusyButton className="btn primary" onClick={save} busy={busy} busyLabel="Saving…">
+                        Change password
+                    </BusyButton>
                 </>
             }
         >

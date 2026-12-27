@@ -7,6 +7,7 @@ import { achievementsFor, achProgress, markSeen, seenAch, type Achievement } fro
 import { lookOf } from '../data';
 import { useStore } from '../store';
 import { fmtDate, Icon, Modal } from '../ui';
+import { BusyButton } from './Busy';
 
 const siteOf = (s: { promo?: { siteUrl?: string } }) => `${(s.promo?.siteUrl?.trim() || `${window.location.origin}${import.meta.env.BASE_URL || '/'}`).replace(/\/+$/, '')}/#plans`;
 const canShareFiles = () => {
@@ -52,9 +53,9 @@ export const ShareAchievement = ({ a, clientId, onClose, fresh }: { a: Achieveme
                         {fresh ? 'Later' : 'Close'}
                     </button>
                     {shareOk ? (
-                        <button className="btn primary" disabled={busy} onClick={() => void share()}>
-                            <Icon name="share" size={15} /> {busy ? 'Preparing…' : fmt === 'story' ? 'Share to story' : 'Share'}
-                        </button>
+                        <BusyButton className="btn primary" busy={busy} busyLabel="Preparing…" onClick={() => void share()}>
+                            <Icon name="share" size={15} /> {fmt === 'story' ? 'Share to story' : 'Share'}
+                        </BusyButton>
                     ) : (
                         <button className="btn primary" disabled={busy} onClick={() => void svgToPng(svg, W, H).then((b) => saveBlob(b, file))}>
                             <Icon name="download" size={15} /> Download

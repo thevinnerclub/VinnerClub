@@ -64,6 +64,17 @@ assert.equal((await call('GET', '/api/metrics', null, amit, { days: '30' })).sta
 assert.equal((await call('GET', '/api/metrics', null, navin)).status, 403); ok('Navin gets 403');
 assert.equal((await call('GET', '/api/metrics', null, priya)).status, 403); ok('client gets 403');
 assert.equal((await call('GET', '/api/metrics')).status, 401); ok('no token gets 401');
+// System design status: tech only, no secrets, email reported as not configured while SMTP_PASS is unset
+const arch = await call('GET', '/api/system/architecture', null, amit);
+assert.equal(arch.status, 200);
+assert.equal((await call('GET', '/api/system/architecture', null, navin)).status, 403);
+assert.equal((await call('GET', '/api/system/architecture', null, priya)).status, 403);
+assert.equal((await call('GET', '/api/system/architecture')).status, 401);
+assert.equal(arch.body.services.email.state, 'off');
+assert.equal(arch.body.services.github.state, 'off');
+assert(['ok', 'warn'].includes(arch.body.services.neon.state));
+assert(!JSON.stringify(arch.body).includes(env.HYBRIX_TECH_PASSWORD) && !JSON.stringify(arch.body).includes(env.HYBRIX_TOKEN_SECRET));
+ok('system design status: tech only, email off, no secrets');
 
 clock += 31000; // past the 30 s cache
 const m = (await call('GET', '/api/metrics', null, amit, { days: '7' })).body;

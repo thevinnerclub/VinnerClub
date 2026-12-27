@@ -6,6 +6,7 @@ import { ApiError, request } from '../cloud/api';
 import type { Client } from '../data';
 import { useStore } from '../store';
 import { fmtDate, Icon, Modal } from '../ui';
+import { BusyButton } from './Busy';
 
 export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose: () => void }) => {
     const { state, update, notify, dataMode } = useStore();
@@ -17,6 +18,7 @@ export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose:
     const [err, setErr] = useState('');
     const [done, setDone] = useState<{ username: string; password: string } | null>(null);
     const [sharing, setSharing] = useState(false);
+    const [resetting, setResetting] = useState(false);
 
     const put = (l?: ClientLogin) => update((s) => ({ ...s, clients: s.clients.map((c) => (c.id === client.id ? { ...c, login: l } : c)) }));
 
@@ -43,12 +45,15 @@ export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose:
     const resetOnServer = async () => {
         if (!window.confirm(`Reset ${first}'s password? A new one is made and ${first} is signed out on every device.`)) return;
         setErr('');
+        setResetting(true);
         try {
             const r = await request<{ password: string }>('/api/auth/reset/manual', { method: 'POST', body: { target: `client:${client.id}` } });
             notify(`New password made for ${client.name}.`);
             setDone({ username: existing?.username ?? username, password: r.password });
         } catch (e) {
             setErr(e instanceof ApiError ? e.message : 'Could not reset the password.');
+        } finally {
+            setResetting(false);
         }
     };
 
@@ -86,9 +91,9 @@ export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose:
                         </button>
                     )}
                     {existing && dataMode === 'cloud' && (
-                        <button className="btn" onClick={resetOnServer} title="Make a new one-time password">
+                        <BusyButton className="btn" busy={resetting} busyLabel="Resetting…" onClick={resetOnServer} title="Make a new one-time password">
                             <Icon name="repeat" size={14} /> Reset password
-                        </button>
+                        </BusyButton>
                     )}
                     {existing && (
                         <button className="btn" onClick={() => setSharing(true)} title="WhatsApp or email the sign-in steps (without the password)">

@@ -64,7 +64,34 @@ export const clearToken = () => {
 };
 export const TOKEN_STORAGE_KEY = TOKEN_KEY;
 
+// ---- Pending requests: every call below is counted so the app can show a loader for slow ones.
+// `fg` counts what a person is waiting for; background polls (sync) only count in `all` (the thin top bar).
+export interface Pending {
+    all: number;
+    fg: number;
+}
+let pending: Pending = { all: 0, fg: 0 };
+const pendingSubs = new Set<() => void>();
+export const getPending = () => pending;
+export const subscribePending = (f: () => void) => {
+    pendingSubs.add(f);
+    return () => void pendingSubs.delete(f);
+};
+const track = (bg: boolean, d: 1 | -1) => {
+    pending = { all: pending.all + d, fg: pending.fg + (bg ? 0 : d) };
+    pendingSubs.forEach((f) => f());
+};
+const isBackground = (path: string) => path.startsWith('/api/changes') || path.startsWith('/api/sync') || path.startsWith('/api/health') || path.startsWith('/api/push') || path.startsWith('/api/auth/logout');
 export async function request<T>(path: string, opts: { method?: 'GET' | 'POST'; body?: unknown; timeout?: number; auth?: boolean } = {}): Promise<T> {
+    const bg = isBackground(path);
+    track(bg, 1);
+    try {
+        return await requestInner<T>(path, opts);
+    } finally {
+        track(bg, -1);
+    }
+}
+async function requestInner<T>(path: string, opts: { method?: 'GET' | 'POST'; body?: unknown; timeout?: number; auth?: boolean }): Promise<T> {
     const ctl = new AbortController();
     const t = window.setTimeout(() => ctl.abort(), opts.timeout ?? 20000);
     const headers: Record<string, string> = {};
@@ -76,6 +103,10 @@ export async function request<T>(path: string, opts: { method?: 'GET' | 'POST'; 
         res = await fetch(`${API_URL}${path}`, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal: ctl.signal, cache: 'no-store' });
     } catch {
         onFail?.();
+        if (ctl.signal.aborted) {
+            if (!isBackground(path)) window.dispatchEvent(new CustomEvent('hybrix-api-timeout'));
+            throw new ApiError(0, 'The server took too long to answer. Please try again in a moment.', 'timeout');
+        }
         throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
     } finally {
         window.clearTimeout(t);

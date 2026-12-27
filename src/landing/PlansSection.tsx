@@ -6,6 +6,7 @@ import { BILLING, CUSTOM_PLAN_ID, planMonthly, customOf, planLine, planPrice, ui
 import { useStore } from '../store';
 import { Field, Icon, Modal } from '../ui';
 import { PhoneInput, phoneError } from '../components/PhoneInput';
+import { BusyButton } from '../components/Busy';
 
 const GOALS = ['Lose weight', 'Build strength', 'Get fitter', 'Build muscle', 'Move better', 'Train for an event'];
 const TIMES = ['Early morning', 'Morning', 'Midday', 'Evening', 'Late evening', 'Weekends'];
@@ -206,9 +207,9 @@ const JoinModal = ({ plan, onClose }: { plan: MembershipPlan; onClose: () => voi
                     <button className="btn ghost" onClick={onClose}>
                         Cancel
                     </button>
-                    <button className="btn primary" disabled={busy} onClick={() => void send()}>
-                        {busy ? 'Sending…' : 'Send request'}
-                    </button>
+                    <BusyButton className="btn primary" busy={busy} busyLabel="Sending…" onClick={() => void send()}>
+                        Send request
+                    </BusyButton>
                 </>
             }
         >

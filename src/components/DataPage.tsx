@@ -6,6 +6,7 @@ import { ApiError, request } from '../cloud/api';
 import { STATE_VERSION, type AppState } from '../data';
 import { useStore } from '../store';
 import { Icon } from '../ui';
+import { BusyButton, LoadingBlock } from './Busy';
 import { fmtBytes } from './UsagePage';
 
 interface Summary { kinds: Record<string, number>; records: number; version: number | null; rev: number; db: string; sizeBytes: number; engine: string }
@@ -132,7 +133,7 @@ export const DataPage = () => {
                             </div>
                         </>
                     ) : (
-                        <p className="muted">Loading…</p>
+                        err ? null : <LoadingBlock label="Loading your data summary…" rows={2} />
                     )}
                 </section>
             )}
@@ -143,14 +144,14 @@ export const DataPage = () => {
                     A backup is one JSON file with everything: clients, sessions, invoices, logs and settings (not passwords). {cloud ? 'Neon also keeps its own restore points (Neon console, Branches, Restore).' : 'Without the server, data lives in this browser only.'}
                 </p>
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <button className="btn primary" disabled={!!busy} onClick={() => void backup()}>
-                        <Icon name="clipboard" size={15} /> {busy === 'backup' ? 'Preparing…' : 'Download a backup'}
-                    </button>
+                    <BusyButton className="btn primary" disabled={!!busy} busy={busy === 'backup'} busyLabel="Preparing…" onClick={() => void backup()}>
+                        <Icon name="clipboard" size={15} /> Download a backup
+                    </BusyButton>
                     {cloud && (
                         <>
-                            <button className="btn" disabled={!!busy} onClick={() => file.current?.click()}>
-                                <Icon name="repeat" size={15} /> {busy === 'restore' ? 'Restoring…' : 'Restore from a backup…'}
-                            </button>
+                            <BusyButton className="btn" disabled={!!busy} busy={busy === 'restore'} busyLabel="Restoring…" onClick={() => file.current?.click()}>
+                                <Icon name="repeat" size={15} /> Restore from a backup…
+                            </BusyButton>
                             <input
                                 ref={file}
                                 type="file"

@@ -7,6 +7,7 @@ import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
 import { fmtDay, fmtTime, Icon } from '../ui';
 import { Callout, CardHead, Code, setCardCss, type Tone } from './setCard';
+import { BusyButton, LoadingBlock } from './Busy';
 
 type Platform = 'android-apk' | 'android-aab' | 'ios';
 interface Artifact {
@@ -149,7 +150,7 @@ export const AppBuilds = () => {
                 <Callout tone="bad">{err}</Callout>
             </div>
         );
-    if (!d) return <div className="pageload"><i /><i /></div>;
+    if (!d) return <LoadingBlock label="Checking the build service…" rows={3} />;
     const s = d.settings;
     const c = d.connection;
     const connected = !!d.provider && c.ok;
@@ -216,9 +217,9 @@ export const AppBuilds = () => {
                 )}
                 <div className="xsfoot">
                     <span className="sp" />
-                    <button className="btn sm ghost" disabled={!!busy} onClick={() => void act('check', () => load(true))}>
+                    <BusyButton className="btn sm ghost" disabled={!!busy} busy={busy === 'check'} busyLabel="Checking…" onClick={() => void act('check', () => load(true))}>
                         <Icon name="repeat" size={13} /> Check again
-                    </button>
+                    </BusyButton>
                 </div>
             </section>
 
@@ -250,13 +251,15 @@ export const AppBuilds = () => {
                         Opens <b>{s.url || 'no address yet'}</b>
                     </span>
                     <span className="sp" />
-                    <button
+                    <BusyButton
                         className="btn primary"
-                        disabled={!connected || !pick.length || urlBad || !!running || busy === 'build'}
+                        disabled={!connected || !pick.length || urlBad || !!running || (!!busy && busy !== 'build')}
+                        busy={busy === 'build'}
+                        busyLabel="Starting…"
                         onClick={() => void act('build', () => request('/api/apps/build', { method: 'POST', body: { platforms: pick, notes } }), 'Build started. It takes about 10 minutes.').then(() => setNotes(''))}
                     >
-                        <Icon name="play" size={14} /> {running ? 'A build is running' : busy === 'build' ? 'Starting…' : 'Build apps'}
-                    </button>
+                        <Icon name="play" size={14} /> {running ? 'A build is running' : 'Build apps'}
+                    </BusyButton>
                 </div>
             </section>
 
@@ -315,32 +318,34 @@ export const AppBuilds = () => {
                                                 </small>
                                             </span>
                                             <span className="appsfbtns">
-                                                <button className="btn sm" disabled={!!busy} onClick={() => void download(b, a)}>
+                                                <BusyButton className="btn sm" disabled={!!busy} busy={busy === `dl-${b.id}-${a.key}`} busyLabel="Preparing…" onClick={() => void download(b, a)}>
                                                     <Icon name="download" size={13} /> Download
-                                                </button>
+                                                </BusyButton>
                                                 {a.kind === 'apk' && (
                                                     <>
-                                                        <button className="btn sm ghost" disabled={!!busy} onClick={() => void share(b, a, false)} title="A link for testers, works 7 days">
+                                                        <BusyButton className="btn sm ghost" disabled={!!busy} busy={busy === `sh-${b.id}-${a.key}`} busyLabel="Making link…" onClick={() => void share(b, a, false)} title="A link for testers, works 7 days">
                                                             <Icon name="link" size={13} /> Test link
-                                                        </button>
-                                                        <button className="btn sm ghost" disabled={!!busy} onClick={() => void share(b, a, true)}>
+                                                        </BusyButton>
+                                                        <BusyButton className="btn sm ghost" disabled={!!busy} onClick={() => void share(b, a, true)}>
                                                             <Icon name="chat" size={13} /> WhatsApp
-                                                        </button>
+                                                        </BusyButton>
                                                         {pub ? (
                                                             <span className="xspill good">
                                                                 <Icon name="check" size={12} /> Published
                                                             </span>
                                                         ) : (
-                                                            <button
+                                                            <BusyButton
                                                                 className="btn sm primary"
-                                                                disabled={!!busy}
+                                                                disabled={!!busy && busy !== 'pub'}
+                                                                busy={busy === 'pub'}
+                                                                busyLabel="Publishing…"
                                                                 onClick={() =>
                                                                     (a.signing !== 'debug' || window.confirm('This is a debug-signed test build. Clients will have to uninstall it before installing a signed one later. Publish anyway?')) &&
                                                                     void act('pub', () => request('/api/apps/publish', { method: 'POST', body: { buildId: b.id, key: a.key } }), 'Published. Clients can now get the Android app from Vinner.')
                                                                 }
                                                             >
                                                                 Publish
-                                                            </button>
+                                                            </BusyButton>
                                                         )}
                                                     </>
                                                 )}
@@ -354,9 +359,9 @@ export const AppBuilds = () => {
                                             </a>
                                         )}
                                         {(b.status === 'queued' || b.status === 'running') && (
-                                            <button className="btn sm ghost danger" disabled={!!busy} onClick={() => void act('cancel', () => request('/api/apps/cancel', { method: 'POST', body: { id: b.id } }), 'Cancelling…')}>
+                                            <BusyButton className="btn sm ghost danger" disabled={!!busy} busy={busy === 'cancel'} busyLabel="Cancelling…" onClick={() => void act('cancel', () => request('/api/apps/cancel', { method: 'POST', body: { id: b.id } }), 'Cancelling…')}>
                                                 Cancel
-                                            </button>
+                                            </BusyButton>
                                         )}
                                     </div>
                                 </div>
@@ -460,9 +465,9 @@ const AppDetails = ({ s, publicUrl, onSave, busy }: { s: AppSettings; publicUrl:
             <div className="xsfoot">
                 <span className="muted" style={{ fontSize: 12.5 }}>Icon and splash: the Vinner logo (mobile/assets).</span>
                 <span className="sp" />
-                <button className="btn sm primary" disabled={!dirty || busy} onClick={() => onSave(f)}>
-                    {busy ? 'Saving…' : 'Save'}
-                </button>
+                <BusyButton className="btn sm primary" disabled={!dirty} busy={busy} busyLabel="Saving…" onClick={() => onSave(f)}>
+                    Save
+                </BusyButton>
             </div>
         </section>
     );
