@@ -38,6 +38,7 @@ import { useMe } from '../roles';
 import { workoutPickCss } from './workoutPick';
 import { landingCss } from '../landing/landingCss';
 import { SideNav, sideNavCss, useNavMini, useNavStatus } from './SideNav';
+import { VerifyGate } from './VerifyGate';
 import { chatCss } from '../video/ChatPanel';
 import { docCss, ReportPrompt } from './SendDoc';
 import { wflowCss } from '../video/WorkoutFlow';
@@ -172,7 +173,7 @@ const OWNER_TABS: View[] = ['analytics', 'clients', 'settings'];
 const OWNER_HIDDEN: View[] = ['sessions', 'calendar', 'templates', 'exercises', 'news', 'profile', 'finance', 'plans', 'promote'];
 
 export const Shell = () => {
-    const { state, role, view, setView, toast, dismissToast, saveLabel, setupNeeded, celebration, celebrate, logger, closeLogger, colors, themeEditorOpen, openThemeEditor, auth, signOut } = useStore();
+    const { state, role, view, setView, toast, dismissToast, saveLabel, setupNeeded, verifyGate, celebration, celebrate, logger, closeLogger, colors, themeEditorOpen, openThemeEditor, auth, signOut } = useStore();
     const canColours = useCanPickColours();
     const calls = useCalls();
     useTableLabels();
@@ -310,20 +311,31 @@ export const Shell = () => {
             <>
                 <style>{css}</style>
                 <style>{themeCss}</style>
-            <style>{reelCss}</style>
-            <style>{reelCardCss}</style>
+                <style>{reelCss}</style>
+                <style>{reelCardCss}</style>
                 <style>{themeVarsCss(colors)}</style>
-            <style>{mobileCss}</style>
-            <style>{plusCss}</style>
+                <style>{mobileCss}</style>
+                <style>{plusCss}</style>
                 <style>{landingCss}</style>
                 <Suspense fallback={<div role="status" aria-label="Loading" style={{ position: 'fixed', inset: 0, background: '#14181C' }} />}>
-                {hash === '#login' || hash.startsWith('#session/') ? (
-                    <LoginScreen onBack={() => setHash('')} />
-                ) : (
-                    <Landing signedIn={false} onSignIn={() => setHash('login')} onOpenPortal={() => setHash('login')} />
-                )}
+                    {hash === '#login' || hash.startsWith('#session/') ? (
+                        <LoginScreen onBack={() => setHash('')} />
+                    ) : (
+                        <Landing signedIn={false} onSignIn={() => setHash('login')} onOpenPortal={() => setHash('login')} />
+                    )}
                 </Suspense>
                 {!booted && <Splash onDone={finishBoot} />}
+            </>
+        );
+
+    if (verifyGate && auth.kind === 'client')
+        return (
+            <>
+                <style>{css}</style>
+                <style>{themeCss}</style>
+                <style>{themeVarsCss(colors)}</style>
+                <style>{mobileCss}</style>
+                <VerifyGate />
             </>
         );
 
@@ -332,11 +344,11 @@ export const Shell = () => {
             <>
                 <style>{css}</style>
                 <style>{themeCss}</style>
-            <style>{reelCss}</style>
-            <style>{reelCardCss}</style>
+                <style>{reelCss}</style>
+                <style>{reelCardCss}</style>
                 <style>{themeVarsCss(colors)}</style>
-            <style>{mobileCss}</style>
-            <style>{plusCss}</style>
+                <style>{mobileCss}</style>
+                <style>{plusCss}</style>
                 <style>{landingCss}</style>
                 <Suspense fallback={<div role="status" aria-label="Loading" style={{ position: 'fixed', inset: 0, background: '#14181C' }} />}>
                     <Landing signedIn onSignIn={() => setHash('')} onOpenPortal={() => setHash('')} />
@@ -423,18 +435,18 @@ export const Shell = () => {
                     <InstallPrompt />
                     <div className="page" key={`${current.id}-${role.kind === 'client' ? role.clientId : 'admin'}`}>
                         <Suspense fallback={<PageLoading />}>
-                        {current.id === 'sessions' && <Sessions />}
-                        {current.id === 'calendar' && isTrainer && <CalendarPage />}
-                        {current.id === 'clients' && isTrainer && <Clients />}
-                        {current.id === 'templates' && <Templates />}
-                        {current.id === 'exercises' && isTrainer && <ExerciseLibrary />}
-                        {current.id === 'analytics' && <Analytics />}
-                        {current.id === 'finance' && <Finance />}
-                        {current.id === 'profile' && (role.kind === 'client' ? <ClientProfile clientId={role.clientId} /> : <Profile />)}
-                        {current.id === 'settings' && isTrainer && <Settings />}
-                        {current.id === 'news' && isTrainer && <Announcements />}
-                        {current.id === 'plans' && isTrainer && <Plans />}
-                        {current.id === 'promote' && isTrainer && <Promote />}
+                            {current.id === 'sessions' && <Sessions />}
+                            {current.id === 'calendar' && isTrainer && <CalendarPage />}
+                            {current.id === 'clients' && isTrainer && <Clients />}
+                            {current.id === 'templates' && <Templates />}
+                            {current.id === 'exercises' && isTrainer && <ExerciseLibrary />}
+                            {current.id === 'analytics' && <Analytics />}
+                            {current.id === 'finance' && <Finance />}
+                            {current.id === 'profile' && (role.kind === 'client' ? <ClientProfile clientId={role.clientId} /> : <Profile />)}
+                            {current.id === 'settings' && isTrainer && <Settings />}
+                            {current.id === 'news' && isTrainer && <Announcements />}
+                            {current.id === 'plans' && isTrainer && <Plans />}
+                            {current.id === 'promote' && isTrainer && <Promote />}
                         </Suspense>
                     </div>
                 </main>
@@ -640,8 +652,8 @@ export const Shell = () => {
                 </div>
             )}
             <Suspense fallback={null}>
-            {themeEditorOpen && isTrainer && <ThemeSettings onClose={() => openThemeEditor(false)} />}
-            {logger && <WorkoutLogger key={`${logger.clientId}-${logger.sessionId ?? ''}-${logger.templateId ?? ''}`} req={logger} onClose={closeLogger} />}
+                {themeEditorOpen && isTrainer && <ThemeSettings onClose={() => openThemeEditor(false)} />}
+                {logger && <WorkoutLogger key={`${logger.clientId}-${logger.sessionId ?? ''}-${logger.templateId ?? ''}`} req={logger} onClose={closeLogger} />}
             </Suspense>
             {celebration && <Celebrate key={celebration.id} c={celebration} onClose={() => celebrate(null)} />}
             {!booted && <Splash onDone={finishBoot} />}

@@ -94,6 +94,8 @@ export interface Client {
     geo?: ClientGeo;
     /** Set by the server when the client confirms their email (Google sign-in or a code). */
     emailVerified?: { email: string; at: string; how: 'google' | 'code' | 'coach' };
+    /** Set by the server: whether this client may use the app (Gmail by code, other addresses by approval). */
+    access?: { status: 'verified' | 'pending' | 'approved' | 'rejected'; how: string; at: string; by?: string };
     /** When the client finished their own profile after signing in. */
     profileDone?: string;
     /** Number Navin calls, if not the sign-in mobile. */
@@ -118,6 +120,22 @@ export const waHref = (n: string, text?: string) => {
 /** Only a verified email gets calendar events and emails (and only while it's still the same email). */
 export const isEmailVerified = (c: Pick<Client, 'email' | 'emailVerified'> | undefined) =>
     !!c?.email && !!c.emailVerified?.email && c.emailVerified.email === c.email.trim().toLowerCase();
+
+export type AccessStatus = 'verified' | 'pending' | 'approved' | 'rejected';
+export const isGmail = (email: string | undefined) => /^[^\s@]+@(gmail|googlemail)\.com$/i.test((email ?? '').trim());
+/** Same rule as the server (server/access.js): a client without `access` is an existing, verified client. */
+export const accessStatusOf = (c: Pick<Client, 'email' | 'emailVerified' | 'access'>): AccessStatus => {
+    const a = c.access;
+    if (!a) return 'verified';
+    if (a.status === 'rejected') return 'rejected';
+    if (a.how === 'existing') return 'verified';
+    if (isGmail(c.email)) return isEmailVerified(c) ? 'verified' : 'pending';
+    return a.status === 'approved' ? 'approved' : 'pending';
+};
+export const accessLabel = (c: Pick<Client, 'email' | 'emailVerified' | 'access'>) => {
+    const s = accessStatusOf(c);
+    return s === 'verified' ? 'Verified' : s === 'approved' ? 'Approved' : s === 'rejected' ? 'Rejected' : isGmail(c.email) ? 'Waiting for Gmail code' : 'Pending approval';
+};
 
 export interface ClientGeo {
     lat: number;

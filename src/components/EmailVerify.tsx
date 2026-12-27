@@ -2,8 +2,8 @@
 // emails from Vinner. Two ways: sign in with that Google account, or a 6-digit code sent to the email.
 import { useEffect, useState } from 'react';
 import { ApiError, request } from '../cloud/api';
-import { isEmailVerified, waHref, type Client } from '../data';
-import { useStore } from '../store';
+import { isEmailVerified, isGmail, waHref, type Client } from '../data';
+import { useNow, useStore } from '../store';
 import { Icon } from '../ui';
 
 interface VStatus {
@@ -25,6 +25,11 @@ export const EmailVerify = ({ c }: { c: Client }) => {
     const [code, setCode] = useState('');
     const [busy, setBusy] = useState('');
     const [err, setErr] = useState('');
+    const [locked, setLocked] = useState(false);
+    const [resendAt, setResendAt] = useState(0);
+    const now = useNow(1000);
+    const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+    const gmail = isGmail(c.email);
     const cloud = dataMode === 'cloud';
     const coachWa = state.trainer.phone || '';
     useEffect(() => {
@@ -64,14 +69,27 @@ export const EmailVerify = ({ c }: { c: Client }) => {
     const send = () =>
         run('send', async () => {
             syncNow();
-            await request('/api/verify/code/send', { method: 'POST', body: {}, timeout: 20000 });
+            try {
+                await request('/api/verify/code/send', { method: 'POST', body: {}, timeout: 20000 });
+            } catch (e) {
+                const s = e instanceof ApiError && e.status === 429 ? /(\d+) seconds/.exec(e.message) : null;
+                if (s) setResendAt(Date.now() + Number(s[1]) * 1000);
+                throw e;
+            }
+            setResendAt(Date.now() + 60000);
+            setLocked(false);
             setStep('sent');
             setCode('');
             notify(`Code sent to ${c.email}. Check your inbox (and spam).`);
         });
     const check = () =>
         run('check', async () => {
-            await request('/api/verify/code/check', { method: 'POST', body: { code } });
+            try {
+                await request('/api/verify/code/check', { method: 'POST', body: { code } });
+            } catch (e) {
+                if (e instanceof ApiError && e.status === 429) setLocked(true);
+                throw e;
+            }
             notify('Email confirmed. Calendar events and emails will come to it.');
             setStep('idle');
             syncNow();
@@ -115,16 +133,25 @@ export const EmailVerify = ({ c }: { c: Client }) => {
                     <p className="evnote">Confirm it's yours so {coach}'s session invites and Vinner emails can be sent to it. Until then you won't get any.</p>
                     {!cloud ? (
                         null
+                    ) : !gmail ? (
+                        <p className="evnote">Only Gmail addresses are confirmed with a code. {coach} will approve your email.</p>
                     ) : step === 'sent' ? (
-                        <div className="evcode">
-                            <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(e) => e.key === 'Enter' && code.length === 6 && void check()} autoFocus />
-                            <button className="btn sm primary" disabled={code.length !== 6 || !!busy} onClick={() => void check()}>
-                                {busy === 'check' ? 'Checking…' : 'Confirm'}
-                            </button>
-                            <button className="btn sm ghost" disabled={!!busy} onClick={() => void send()}>
-                                Send again
-                            </button>
-                        </div>
+                        <>
+                            <p className="evnote">{locked ? 'Too many wrong codes. Request a new code.' : 'We sent a 6-digit code to your Gmail. It works for 10 minutes and only once.'}</p>
+                            <div className="evcode">
+                                {!locked && (
+                                    <>
+                                        <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(e) => e.key === 'Enter' && code.length === 6 && void check()} autoFocus />
+                                        <button className="btn sm primary" disabled={code.length !== 6 || !!busy} onClick={() => void check()}>
+                                            {busy === 'check' ? 'Checking…' : 'Confirm'}
+                                        </button>
+                                    </>
+                                )}
+                                <button className="btn sm ghost" disabled={!!busy || wait > 0} onClick={() => void send()}>
+                                    {wait > 0 ? `Send again in ${wait}s` : locked ? 'Send a new code' : 'Send again'}
+                                </button>
+                            </div>
+                        </>
                     ) : (
                         <div className="evbtns">
                             {(st?.google ?? true) && (
@@ -139,7 +166,7 @@ export const EmailVerify = ({ c }: { c: Client }) => {
                             )}
                         </div>
                     )}
-                    {(!cloud || (st && !st.google && !st.code)) && (
+                    {gmail && (!cloud || (st && !st.google && !st.code)) && (
                         <div className="evask">
                             <p className="evnote">For now {coach} confirms it for you. Send him a message, he'll tick it on his side.</p>
                             {coachWa && (
@@ -162,7 +189,7 @@ export const CoachConfirmEmail = ({ c }: { c: Client }) => {
     const [ask, setAsk] = useState(false);
     const [busy, setBusy] = useState(false);
     const verified = isEmailVerified(c);
-    if (!c.email) return null;
+    if (!c.email || !isGmail(c.email)) return null; // other addresses are approved in the approval list
     const first = c.name.split(' ')[0];
     const apply = async (on: boolean) => {
         setBusy(true);

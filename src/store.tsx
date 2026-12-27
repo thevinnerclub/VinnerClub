@@ -56,6 +56,10 @@ interface Store {
     /** Admin signed in to an empty database: pick what to start with. */
     setupNeeded: boolean;
     setupDatabase: (s: AppState) => Promise<string | null>;
+    /** The server wants this client to confirm their email (or wait for approval) before the app opens. */
+    verifyGate: boolean;
+    /** Email confirmed: open the app and load the data. */
+    verifyDone: () => void;
     /** Data kept in this browser from before the backend, offered when setting up the database. */
     browserData: () => AppState | null;
     toast: Toast | null;
@@ -191,6 +195,7 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
     const [loadError, setLoadError] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [setupNeeded, setSetupNeeded] = useState(false);
+    const [verifyGate, setVerifyGate] = useState(false); // the server asked this client to confirm their email first
     const [sync, setSync] = useState<SyncInfo | null>(cloud ? { status: 'loading' } : null);
     const [auth, setAuth] = useState<AuthSession | null>(initialAuth);
     const [role, setRoleRaw] = useState<Role>(() =>
@@ -337,6 +342,7 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
                 setLoadError('');
             } else clearSession();
             setAuth(null);
+            setVerifyGate(false);
             setRoleRaw({ kind: 'trainer' });
             setView('sessions');
         };
@@ -406,12 +412,20 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
                         signOutRef.current();
                         return;
                     }
+                    if (e instanceof ApiError && (e.code === 'verification_required' || e.code === 'pending_approval')) {
+                        setVerifyGate(true);
+                        setLoaded(true);
+                        return;
+                    }
                     setLoadError(e instanceof Error ? e.message : String(e));
                 });
         }
         // Renew the 30 days on every open
-        request<{ token: string; session: CloudSession }>('/api/auth/me')
-            .then((r) => saveToken(r.token, r.session))
+        request<{ token: string; session: CloudSession; verifyRequired?: boolean }>('/api/auth/me')
+            .then((r) => {
+                saveToken(r.token, r.session);
+                if (r.verifyRequired) setVerifyGate(true);
+            })
             .catch((e: unknown) => {
                 if (alive && e instanceof ApiError && e.status === 401) signOutRef.current();
             });
@@ -437,6 +451,11 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
             })
             .catch(() => undefined);
     }, [cloud, authKey]);
+
+    const verifyDone = useCallback(() => {
+        setVerifyGate(false);
+        setAttempt((a) => a + 1); // load the data now that the server allows it
+    }, []);
 
     const setupDatabase = useCallback(
         async (start: AppState): Promise<string | null> => {
@@ -511,6 +530,8 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
         syncNow: () => void engineRef.current?.sync(),
         setupNeeded,
         setupDatabase,
+        verifyGate,
+        verifyDone,
         browserData: browserState,
         toast,
         notify,

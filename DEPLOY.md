@@ -282,6 +282,15 @@ Navin gets a reminder before each session: 10 minutes before by default, or any 
 
 Settings > Metrics shows sign-ins, active people (today, week, month), clients added, calls with total and average length, emails sent and failed, server errors and the database size, for 7, 30 or 90 days. Only the technical admin can open it (GET /api/metrics answers 403 to Navin and to clients). The numbers come from the activity log table `hx_audit` (kept 365 days); there is no separate events table. Run `npm run db:setup` once after updating to add the indexes it uses, and `npm run db:check` to list them and the events of the last 30 days.
 
+## 9. Email checks and the approval list
+
+- A client with a **Gmail** address (gmail.com or googlemail.com) confirms it with a 6-digit code sent to that address. The code works for 10 minutes and once, is stored hashed, locks after 5 wrong tries, and is limited to 1 per minute and 5 per hour per address.
+- Any **other** address cannot get a code. It waits in **Clients > Email approvals**, where Navin or Amit presses Approve (this creates the login if the client has none and emails the username and a temporary password), Reject (blocks sign-in at once, also for a client who is already signed in) or Reopen.
+- Existing clients are treated as verified. Run 
+pm run db:access once to stamp them (safe to repeat).
+- **HYBRIX_REQUIRE_VERIFIED** (default off): when `1` or `true`, pending clients are held back (non-Gmail cannot sign in until approved; unverified Gmail clients see only the code screen). Keep it off until SMTP_PASS works, because codes and credential emails need email sending. Do not set it in Vercel before that.
+- Codes, reset codes and approval emails are untested live until SMTP_PASS is added (as a Sensitive variable).
+
 ## 8. Checklist before real clients
 
 - [ ] `DATABASE_URL` set, and `npm run db:check` passes

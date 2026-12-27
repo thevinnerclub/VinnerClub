@@ -14,6 +14,7 @@ export class ApiError extends Error {
     constructor(
         public status: number,
         message: string,
+        public code?: string,
     ) {
         super(message);
     }
@@ -89,7 +90,7 @@ export async function request<T>(path: string, opts: { method?: 'GET' | 'POST'; 
     if (res.status >= 500 && !(data as { maintenance?: unknown })?.maintenance) onFail?.();
     if (res.status === 503 && (data as { maintenance?: unknown })?.maintenance)
         window.dispatchEvent(new CustomEvent('hybrix-maintenance', { detail: (data as { maintenance: unknown }).maintenance }));
-    if (!res.ok) throw new ApiError(res.status, (data as { error?: string })?.error ?? `Request failed (${res.status})`);
+    if (!res.ok) throw new ApiError(res.status, (data as { error?: string })?.error ?? `Request failed (${res.status})`, (data as { code?: string })?.code);
     return data as T;
 }
 

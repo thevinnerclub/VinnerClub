@@ -2,6 +2,8 @@
 // records table. The store does the grouping (store.metricsQuery); this file turns it into the page's numbers.
 // Days are India time, like the rest of Vinner.
 
+import { accessStatus } from './access.js';
+
 const IST = 5.5 * 3600e3;
 const DAY = 864e5;
 const dayOf = (t) => new Date(t + IST).toISOString().slice(0, 10);
@@ -86,8 +88,11 @@ export async function buildMetrics({ store, now = Date.now, days = 30, perf, sig
     }
     const info = await store.info();
     let clientsTotal = 0;
+    const byAccessStatus = { verified: 0, pending: 0, approved: 0, rejected: 0 };
     try {
-        clientsTotal = (await store.listKind('clients')).length;
+        const live = (await store.listKind('clients')).filter((r) => !r.deleted && r.data);
+        clientsTotal = live.length;
+        for (const r of live) byAccessStatus[accessStatus(r.data)] += 1;
     } catch {
         clientsTotal = q.kinds?.clients ?? 0;
     }
@@ -97,7 +102,8 @@ export async function buildMetrics({ store, now = Date.now, days = 30, perf, sig
         range: { from: shown[0], to: today, days },
         logins: { ok: sum(logins), failed: total('login_failed'), byRole, byDay: series(logins) },
         active: { dau: people(today), wau: people(list[span - 7]), mau: people(list[span - 30]), byDay: activeByDay },
-        clients: { total: clientsTotal, added: total('client_added'), removed: total('client_removed') },
+        clients: { total: clientsTotal, added: total('client_added'), removed: total('client_removed'), byAccessStatus },
+        verification: { otpSent: total('otp_sent'), otpFailed: total('otp_failed'), approved: total('client_approved'), rejected: total('client_rejected') },
         calls: {
             started: total('call_started'),
             count: callCount,

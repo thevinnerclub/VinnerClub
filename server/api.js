@@ -58,6 +58,7 @@ import { ACTION_GROUPS, buildInsights, describe, whoOf } from './activity.js';
 import { createSecurity } from './security.js';
 import { createGcal, emailVerified, unitKeyOf } from './gcal.js';
 import { createMailer } from './mailer.js';
+import { accessStatus, initialAccess, isGmail, publicAccess, requireVerified } from './access.js';
 import { turnProvider } from './turn.js';
 import { COLLECTIONS, SETTINGS, stable, stateToRecords, validKind } from './records.js';
 import zlib from 'node:zlib';
@@ -117,6 +118,7 @@ const outData = (kind, data) => (kind === 'clients' && data && data.login ? { ..
 const RESET_WORDS = ['squat', 'lunge', 'plank', 'sprint', 'press', 'swing', 'burpee', 'row', 'jump', 'lift', 'power', 'grit'];
 /** A readable one-time password in the same style as the app's generatePassword. */
 const wordPassword = () => `${RESET_WORDS[randomInt(RESET_WORDS.length)]}-${RESET_WORDS[randomInt(RESET_WORDS.length)]}-${randomInt(1000, 10000)}`;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 const digitsOf = (s) => String(s ?? '').replace(/\D/g, '');
 
@@ -232,7 +234,9 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         if (p.k === 'client' && p.c) {
             const c = (await store.getCached('clients', p.c))?.data;
             if (!c || c.deleted || !c.login?.hash || clientVer(c.login) !== p.v) return null;
-            return { kind: 'client', clientId: p.c, p };
+            const acc = accessStatus(c);
+            if (acc === 'rejected') return null; // a rejection ends every session at once
+            return { kind: 'client', clientId: p.c, p, acc, gmail: isGmail(c.email) };
         }
         return null;
     };
@@ -285,6 +289,13 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             if (kind === 'clients' && !del) {
                 if (prev?.data?.emailVerified) data.emailVerified = prev.data.emailVerified;
                 else delete data.emailVerified;
+                // `access` is decided here: new clients start pending, a changed address starts over, the rest keeps what it had
+                const was = prev && !prev.deleted ? prev.data : null;
+                const mail = (x) => String(x?.email ?? '').trim().toLowerCase();
+                if (!was) data.access = initialAccess(data.email);
+                else if (mail(was) !== mail(data) && was.access?.status !== 'rejected') data.access = initialAccess(data.email);
+                else if (was.access) data.access = was.access;
+                else delete data.access;
             }
             if (!del && (kind === 'clients' || (kind === 'settings' && id === 'trainer'))) cleanPhoto(data);
             return { put: { kind, id, data, deleted: del } };
@@ -318,6 +329,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 const e = String(data.email ?? '').trim().slice(0, 120);
                 if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { reject: "That email doesn't look right." };
                 next.email = e;
+                if (e.toLowerCase() !== String(live.email ?? '').trim().toLowerCase() && live.access?.status !== 'rejected') next.access = initialAccess(e);
             }
             return { put: { kind, id, data: cleanPhoto(next), deleted: false } };
         }
@@ -377,7 +389,6 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         void gcal.touch(new Set(), new Set([cid])).catch(() => null);
         return true;
     };
-    const codeHash = async (cid, code) => createHash('sha256').update(`${await getSecret()}:verify:${cid}:${code}`).digest('hex');
 
     /** A client's session request was booked or declined: a phone alert for them. */
     const tellAnswered = async (list) => {
@@ -559,10 +570,16 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     return json(401, { error: r.error });
                 }
                 guard.clear(key);
+                const me = r.session.k === 'client' ? (await store.getCached('clients', r.session.c))?.data : null;
+                if (me) {
+                    const st = accessStatus(me);
+                    if (st === 'rejected') return json(403, { error: 'Your account was not approved. Please contact your coach.', code: 'rejected' });
+                    if (st === 'pending' && requireVerified(env) && !isGmail(me.email)) return json(403, { error: 'Your account is waiting for approval from your coach. You can sign in once it is approved.', code: 'pending_approval' });
+                }
                 await store.audit(r.session.k === 'client' ? r.session.c : r.session.k, 'login', { ip });
                 if (r.session.k !== 'client') void security.onAdminLogin(r.session.k, ip).catch(() => 0);
-                const mustChange = r.session.k === 'client' && !!(await store.getCached('clients', r.session.c))?.data?.login?.mustChange;
-                return json(200, { ...(await sessionOut(r.session)), empty: (await store.count()) === 0, ...(mustChange ? { mustChange: true } : {}) });
+                const mustChange = !!me?.login?.mustChange;
+                return json(200, { ...(await sessionOut(r.session)), empty: (await store.count()) === 0, ...(mustChange ? { mustChange: true } : {}), ...(me ? { access: publicAccess(me) } : {}) });
             }
 
             // Forgotten password: a 6-digit code by email. Public; the answer never says whether the account exists.
@@ -728,6 +745,10 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             const who = await whoIs(headers);
             if (!who) return json(401, { error: 'Please sign in again.' });
 
+            // Verification (only when HYBRIX_REQUIRE_VERIFIED is on): a pending client may only verify their email
+            if (who.kind === 'client' && who.acc === 'pending' && requireVerified(env) && !path.startsWith('/api/auth/') && !path.startsWith('/api/verify/') && path !== '/api/health' && path !== '/api/public')
+                return json(403, who.gmail ? { error: 'Confirm your Gmail address first.', code: 'verification_required' } : { error: 'Your account is waiting for approval from your coach.', code: 'pending_approval' });
+
             // Maintenance: clients wait; the admin keeps working
             if (who.kind === 'client' && path !== '/api/auth/me') {
                 const m = await maintenance();
@@ -808,6 +829,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     return json(200, { verified: false });
                 }
                 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: 'Add a valid email for this client first.' });
+                if (!isGmail(email)) return json(400, { error: 'Only Gmail addresses are marked verified. For any other address, use Approve in the approval list.' });
                 await markVerified(cid, email, 'coach');
                 return json(200, { verified: true });
             }
@@ -817,7 +839,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 const c = (await store.get('clients', cid))?.data;
                 const email = String(c?.email ?? '').trim().toLowerCase();
                 if (path === '/api/verify/status' && method === 'GET')
-                    return json(200, { email, verified: emailVerified(c), at: c?.emailVerified?.at ?? null, google: gcal.configured, code: await gcal.canMail().catch(() => false) });
+                    return json(200, { email, verified: emailVerified(c), at: c?.emailVerified?.at ?? null, google: gcal.configured, code: isGmail(email) && (await gcal.canMail().catch(() => false)), access: publicAccess(c) });
                 if (!email) return json(400, { error: 'Add your email first.' });
                 if (emailVerified(c)) return json(200, { verified: true });
                 if (path === '/api/verify/google' && method === 'POST') {
@@ -826,43 +848,127 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     if (!/^https?:\/\/[\w.:[\]-]+$/.test(origin)) return json(400, { error: 'Missing the app address.' });
                     return json(200, { url: await gcal.verifyUrl(origin, cid, email) });
                 }
-                const key = `verify_code_${cid}`;
+                // Codes are for Gmail only and are tracked per address, not per client
+                if (!isGmail(email)) return json(400, { error: `Codes are only sent to Gmail addresses. ${String((await trainer())?.name ?? 'Your coach').split(' ')[0]} will approve your email instead.` });
+                const key = `otp_${sha(email)}`;
                 let st = {};
                 try {
                     st = JSON.parse((await store.getMeta(key)) || '{}') || {};
                 } catch {
                     st = {};
                 }
-                const t = Date.now();
+                const t = now();
                 if (path === '/api/verify/code/send' && method === 'POST') {
                     const sent = (st.sent ?? []).filter((x) => t - x < 3600e3);
-                    if (sent.length && t - sent[sent.length - 1] < 60000) return json(429, { error: 'A code was just sent. Wait a minute before asking again.' });
-                    if (sent.length >= 5) return json(429, { error: 'Too many codes this hour. Try again later.' });
+                    if (sent.length && t - sent[sent.length - 1] < 60000) return json(429, { error: `A code was just sent. Wait ${Math.ceil((60000 - (t - sent[sent.length - 1])) / 1000)} seconds before asking again.`, retryAfter: Math.ceil((60000 - (t - sent[sent.length - 1])) / 1000) });
+                    if (sent.length >= 5) return json(429, { error: 'Too many codes for this address this hour. Try again later.' });
                     const code = String(randomInt(0, 1000000)).padStart(6, '0');
                     const tr = await trainer();
                     const coach = String(tr?.name ?? 'your coach');
-                    const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111"><h2 style="margin:0 0 8px">Confirm your email for Vinner</h2><p>Hi ${String(c.name ?? '').split(' ')[0] || 'there'}, enter this code in Vinner to confirm <b>${email}</b> is yours:</p><p style="font-size:32px;letter-spacing:8px;font-weight:800;margin:18px 0">${code}</p><p style="color:#555">It works for 15 minutes. Once confirmed, your sessions with ${coach} can show up in your calendar, and you'll get emails from Vinner.</p><p style="color:#888;font-size:12px">Didn't ask for this? Ignore this email.</p></div>`;
+                    const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111"><h2 style="margin:0 0 8px">Confirm your email for Vinner</h2><p>Hi ${String(c.name ?? '').split(' ')[0] || 'there'}, enter this code in Vinner to confirm <b>${email}</b> is yours:</p><p style="font-size:32px;letter-spacing:8px;font-weight:800;margin:18px 0">${code}</p><p style="color:#555">It works for 10 minutes and only once. Once confirmed, your sessions with ${coach} can show up in your calendar, and you'll get emails from Vinner.</p><p style="color:#888;font-size:12px">Didn't ask for this? Ignore this email.</p></div>`;
                     try {
-                        await gcal.sendMail(email, `${code} is your Vinner code`, html);
+                        await mail(email, `${code} is your Vinner code`, html);
                     } catch (e) {
+                        await store.audit(cid, 'email_failed', { kind: 'otp', client: cid, error: String(e?.message ?? e).slice(0, 120) });
                         return json(e?.code === 'no_mail' ? 400 : 502, { error: e?.code === 'no_mail' ? `Codes by email aren't set up yet. Use Verify with Google, or ask ${coach.split(' ')[0]}.` : `Couldn't send the email (${e?.message ?? e}).` });
                     }
-                    await store.setMeta(key, JSON.stringify({ hash: await codeHash(cid, code), email, exp: t + 15 * 60000, tries: 0, sent: [...sent, t] }));
-                    return json(200, { sent: true, to: email });
+                    await store.setMeta(key, JSON.stringify({ hash: sha(`${await getSecret()}:${email}:${code}`), exp: t + 10 * 60000, tries: 0, sent: [...sent, t] }));
+                    await store.audit(cid, 'otp_sent', { client: cid, email });
+                    await store.audit(cid, 'email_sent', { kind: 'otp', client: cid, to_domain: email.split('@')[1] });
+                    return json(200, { sent: true, to: email, expiresInSec: 600 });
                 }
                 if (path === '/api/verify/code/check' && method === 'POST') {
                     const code = String(body?.code ?? '').replace(/\D/g, '');
-                    if (!st.hash || st.email !== email || t > st.exp) return json(400, { error: 'That code has expired. Send a new one.' });
-                    if ((st.tries ?? 0) >= 5) return json(429, { error: 'Too many wrong codes. Send a new one.' });
-                    if ((await codeHash(cid, code)) !== st.hash) {
-                        await store.setMeta(key, JSON.stringify({ ...st, tries: (st.tries ?? 0) + 1 }));
-                        return json(400, { error: `That code is wrong. ${4 - (st.tries ?? 0)} tries left.` });
+                    if (!st.hash || t > st.exp) return json(400, { error: 'That code has expired. Send a new one.' });
+                    if ((st.tries ?? 0) >= 5) return json(429, { error: 'Too many wrong codes. Send a new one.', locked: true });
+                    if (sha(`${await getSecret()}:${email}:${code}`) !== st.hash) {
+                        const tries = (st.tries ?? 0) + 1;
+                        await store.setMeta(key, JSON.stringify({ ...st, tries }));
+                        await store.audit(cid, 'otp_failed', { client: cid, tries });
+                        if (tries >= 5) {
+                            await store.audit(cid, 'otp_locked', { client: cid, email });
+                            return json(429, { error: 'Too many wrong codes. Send a new one.', locked: true });
+                        }
+                        return json(400, { error: `That code is wrong. ${5 - tries} tries left.` });
                     }
-                    await store.setMeta(key, JSON.stringify({ sent: st.sent ?? [] }));
+                    await store.setMeta(key, JSON.stringify({ sent: st.sent ?? [], used: t })); // single use
                     await markVerified(cid, email, 'code');
                     return json(200, { verified: true });
                 }
                 return json(404, { error: 'Not found' });
+            }
+
+            // Approval list: Navin and Amit both decide (clients get 403)
+            if (path.startsWith('/api/approvals')) {
+                if (!staff(who)) return json(403, { error: 'Only the admins can see the approval list.' });
+                const order = { pending: 0, rejected: 1, approved: 2, verified: 3 };
+                if (path === '/api/approvals' && method === 'GET') {
+                    const items = (await clientsList())
+                        .filter((c) => !c.deleted)
+                        .map((c) => ({
+                            id: c.id,
+                            name: String(c.name ?? ''),
+                            email: String(c.email ?? ''),
+                            phone: String(c.phone ?? ''),
+                            status: accessStatus(c),
+                            how: c.access?.how ?? 'existing',
+                            at: c.access?.at ?? null,
+                            by: c.access?.by ?? null,
+                            isGmail: isGmail(c.email),
+                            createdAt: c.createdAt ?? c.joinedAt ?? null,
+                            emailVerifiedAt: c.emailVerified?.at ?? null,
+                            hasLogin: !!c.login?.hash,
+                        }))
+                        .sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
+                    return json(200, { items, pending: items.filter((x) => x.status === 'pending').length });
+                }
+                const rec = method === 'POST' ? await store.get('clients', String(body?.clientId ?? '')) : null;
+                const c = rec && !rec.deleted ? rec.data : null;
+                if (method !== 'POST' || !['/api/approvals/approve', '/api/approvals/reject', '/api/approvals/reopen'].includes(path)) return json(404, { error: 'Not found' });
+                if (!c) return json(404, { error: 'Client not found.' });
+                const at = new Date().toISOString();
+                const save = (data) => store.putMany([{ kind: 'clients', id: c.id, data, deleted: false }], 'system');
+                if (path === '/api/approvals/reject') {
+                    await save({ ...c, access: { status: 'rejected', how: 'rejected', at, by: actor(who), ...(body?.reason ? { reason: clip(body.reason, 200) } : {}) } });
+                    await store.audit(actor(who), 'client_rejected', { id: c.id, name: c.name });
+                    return json(200, { rejected: true });
+                }
+                if (path === '/api/approvals/reopen') {
+                    await save({ ...c, access: { ...initialAccess(c.email, at), by: actor(who) } });
+                    await store.audit(actor(who), 'client_reopened', { id: c.id, name: c.name });
+                    return json(200, { reopened: true, status: accessStatus({ ...c, access: initialAccess(c.email, at) }) });
+                }
+                // approve
+                if (isGmail(c.email)) return json(400, { error: 'Gmail clients confirm their address with a code, or use Mark verified.' });
+                const email = String(c.email ?? '').trim();
+                let tempPassword = '';
+                let login = c.login;
+                if (!login?.hash) {
+                    const taken = new Set([admin.username, tech.username, ...(await clientsList()).filter((x) => x.id !== c.id && x.login?.username).map((x) => x.login.username)]);
+                    const base = String(c.name ?? '').split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, '') || 'client';
+                    let username = base.length >= 3 ? base : `${base}fit`;
+                    for (let i = 2; taken.has(username); i++) username = `${base}${i}`;
+                    tempPassword = wordPassword();
+                    login = newLogin(username, tempPassword, 1, { mustChange: true });
+                }
+                await save({ ...c, login, access: { status: 'approved', how: 'approval', at, by: actor(who) } });
+                await store.audit(actor(who), 'client_approved', { id: c.id, name: c.name });
+                const url = String(env.HYBRIX_PUBLIC_URL || '').trim();
+                const first = String(c.name ?? '').split(' ')[0] || 'there';
+                const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111"><h2 style="margin:0 0 8px">Your Vinner account is ready</h2><p>Hi ${esc(first)}, your coach approved your account.</p>${url ? `<p>Open Vinner: <a href="${esc(url)}">${esc(url)}</a></p>` : ''}<p>Username: <b>${esc(login.username)}</b></p>${tempPassword ? `<p>Temporary password: <b>${esc(tempPassword)}</b><br><span style="color:#555">You will be asked to choose your own password when you sign in.</span></p>` : '<p style="color:#555">Your password has not changed. Use the one you already have, or choose "Forgot password" on the sign-in page.</p>'}</div>`;
+                let emailSent = false;
+                let error = '';
+                if (!email) error = 'This client has no email address.';
+                else
+                    try {
+                        await mail(email, 'Your Vinner account is ready', html);
+                        emailSent = true;
+                        await store.audit(actor(who), 'email_sent', { kind: 'credentials', client: c.id, to_domain: email.split('@')[1] ?? '' });
+                    } catch (e) {
+                        error = e?.code === 'no_mail' ? 'Email is not set up yet.' : String(e?.message ?? e).slice(0, 160);
+                        await store.audit(actor(who), 'email_failed', { kind: 'credentials', client: c.id, error: error.slice(0, 120) });
+                    }
+                return json(200, { approved: true, emailSent, ...(error ? { error } : {}), username: login.username, ...(tempPassword ? { tempPassword } : { existingLogin: true }) });
             }
 
             if (path.startsWith('/api/emails')) {
@@ -1143,7 +1249,10 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 await store.audit(actor(who), 'logout', {});
                 return json(200, { ok: true });
             }
-            if (path === '/api/auth/me' && method === 'GET') return json(200, { ...(await sessionOut(who.p)), empty: (await store.count()) === 0 });
+            if (path === '/api/auth/me' && method === 'GET') {
+                const me = who.kind === 'client' ? (await store.getCached('clients', who.clientId))?.data : null;
+                return json(200, { ...(await sessionOut(who.p)), empty: (await store.count()) === 0, ...(me ? { access: publicAccess(me), verifyRequired: who.acc === 'pending' && requireVerified(env) } : {}) });
+            }
 
             if (path === '/api/state' && method === 'GET') {
                 const rev = await store.rev();
@@ -1225,6 +1334,13 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                         } else if (!was || was.deleted) await store.audit(actor(who), 'client_added', { id: p.id, name: p.data?.name });
                         else if (p.data?.login?.hash && p.data.login.hash !== was.data?.login?.hash) await store.audit(actor(who), 'client_login', { id: p.id, name: p.data?.name, created: !was.data?.login?.hash });
                     }
+                for (const p of puts) {
+                    if (p.kind !== 'clients' || p.deleted) continue;
+                    const was = clientBefore.get(p.id);
+                    const before = was && !was.deleted ? accessStatus(was.data) : null;
+                    const after = accessStatus(p.data);
+                    if (before !== after) await store.audit(actor(who), 'client_access', { id: p.id, status: after });
+                }
                 for (const c of calChoices) await store.audit(c.id, 'client_calendar', c);
                 if (calKeys.size || calClients.size) {
                     const cal = gcal.touch(calKeys, calClients).catch(() => null);

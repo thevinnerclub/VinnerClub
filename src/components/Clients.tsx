@@ -6,6 +6,7 @@ import { invoiceMembers, relationLabel, type Client } from '../data';
 import { daysAgo, nextSessionFor, rateTone, statsFor } from '../metrics';
 import { useStore } from '../store';
 import { Avatar, Badge, fmtDay, fmtTime, Icon, inr } from '../ui';
+import { Approvals } from './Approvals';
 import { ClientForm } from './ClientForm';
 import { ClientProgram } from './ClientProgram';
 import { ScheduleModal } from './ScheduleModal';
@@ -19,7 +20,7 @@ import { clientDetailCss } from './ClientDetail';
 import { ClientDrawer, drawerCss } from './ClientDrawer';
 import { ClientList, clientListCss, SORTS, type SortKey } from './ClientList';
 
-const NOOP = { edit: () => {}, login: () => {}, link: () => {}, program: () => {}, rules: () => {}, schedulePdf: () => {}, book: () => {}, analytics: () => {}, remove: () => {} };
+const NOOP = { edit: () => { }, login: () => { }, link: () => { }, program: () => { }, rules: () => { }, schedulePdf: () => { }, book: () => { }, analytics: () => { }, remove: () => { } };
 
 const FLAG_LABEL: Record<string, string> = {
     overdue: 'Payment overdue',
@@ -132,6 +133,7 @@ export const Clients = () => {
             <style>{drawerCss}</style>
             <style>{clientListCss}</style>
             <DemoBanner />
+            <Approvals />
             <div className="kpis clientkpis">
                 <div className="kpi"><div className="l">Active clients</div><div className="v">{state.clients.length}</div></div>
                 <div className="kpi"><div className="l">Monthly fees</div><div className="v">{inr(fees)}</div></div>
@@ -214,16 +216,16 @@ export const Clients = () => {
                     act={
                         openClient
                             ? {
-                                  edit: () => setDmode('edit'),
-                                  login: () => setLoginFor(openClient),
-                                  link: () => setLinkFor(openClient),
-                                  program: () => setProgramFor(openClient),
-                                  rules: () => setRulesFor(openClient.id),
-                                  schedulePdf: () => setSchedFor(openClient.id),
-                                  book: () => setScheduleFor(openClient.id),
-                                  analytics: () => (setOpen(null), setView('analytics')),
-                                  remove: () => remove(openClient),
-                              }
+                                edit: () => setDmode('edit'),
+                                login: () => setLoginFor(openClient),
+                                link: () => setLinkFor(openClient),
+                                program: () => setProgramFor(openClient),
+                                rules: () => setRulesFor(openClient.id),
+                                schedulePdf: () => setSchedFor(openClient.id),
+                                book: () => setScheduleFor(openClient.id),
+                                analytics: () => (setOpen(null), setView('analytics')),
+                                remove: () => remove(openClient),
+                            }
                             : NOOP
                     }
                 />

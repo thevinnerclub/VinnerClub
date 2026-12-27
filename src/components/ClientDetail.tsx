@@ -1,7 +1,7 @@
 // Clients page: the details panel under a client's row. Stats at a glance, then contact, goal and body,
 // program and account, and the actions grouped by how often they are used.
 import { CoachConfirmEmail, emailVerifyCss } from './EmailVerify';
-import { isEmailVerified, relationLabel, telHref, waHref, type Client } from '../data';
+import { accessLabel, accessStatusOf, isEmailVerified, relationLabel, telHref, waHref, type Client } from '../data';
 import { directionsUrl } from '../geo';
 import { daysAgo, nextSessionFor, statsFor } from '../metrics';
 import { useStore } from '../store';
@@ -125,8 +125,8 @@ export const ClientDetail = ({ c, act, actions = true }: { c: Client; act: Detai
                         {c.email ? (
                             <>
                                 <a className="xcdval xcdlink" href={`mailto:${c.email}`}>{c.email}</a>
-                                <span className={`xcdver${isEmailVerified(c) ? ' ok' : ''}`} title={isEmailVerified(c) ? 'Calendar events and emails go here' : 'No calendar events or emails until the client confirms it in My profile'}>
-                                    {isEmailVerified(c) ? `✓ Verified${c.emailVerified?.how === 'coach' ? ' by you' : ''}` : 'Not verified'}
+                                <span className={`xcdver${isEmailVerified(c) || accessStatusOf(c) === 'approved' ? ' ok' : ''}`} title={isEmailVerified(c) ? 'Calendar events and emails go here' : 'No calendar events or emails until the client confirms it in My profile'}>
+                                    {isEmailVerified(c) ? `✓ Verified${c.emailVerified?.how === 'coach' ? ' by you' : ''}` : c.access ? accessLabel(c) : 'Not verified'}
                                 </span>
                                 <CoachConfirmEmail c={c} />
                             </>
@@ -232,21 +232,21 @@ export const ClientDetail = ({ c, act, actions = true }: { c: Client; act: Detai
             </div>
 
             {actions && (
-            <div className="xcdfoot">
-                <div className="xcdmain">
-                    <button className="btn sm primary" onClick={act.edit}><Icon name="edit" size={14} /> Edit details</button>
-                    <button className="btn sm" onClick={act.book}><Icon name="plus" size={14} /> Schedule session</button>
+                <div className="xcdfoot">
+                    <div className="xcdmain">
+                        <button className="btn sm primary" onClick={act.edit}><Icon name="edit" size={14} /> Edit details</button>
+                        <button className="btn sm" onClick={act.book}><Icon name="plus" size={14} /> Schedule session</button>
+                    </div>
+                    <div className="xcdmore" role="group" aria-label="More for this client">
+                        <button className="btn sm ghost" onClick={act.program}><Icon name="dumbbell" size={14} /> Exercises</button>
+                        <button className="btn sm ghost" onClick={act.rules}><Icon name="trendup" size={14} /> Progression</button>
+                        <button className="btn sm ghost" onClick={act.login}><Icon name="lock" size={14} /> {c.login ? 'Sign-in' : 'Create sign-in'}</button>
+                        <button className="btn sm ghost" onClick={act.link}><Icon name="link" size={14} /> {partner ? 'Linked' : 'Link'}</button>
+                        <button className="btn sm ghost" onClick={act.schedulePdf}><Icon name="send" size={14} /> Schedule PDF</button>
+                        <button className="btn sm ghost" onClick={act.analytics}><Icon name="chart" size={14} /> Analytics</button>
+                    </div>
+                    <button className="btn sm ghost danger xcdremove" onClick={act.remove}><Icon name="trash" size={14} /> Remove</button>
                 </div>
-                <div className="xcdmore" role="group" aria-label="More for this client">
-                    <button className="btn sm ghost" onClick={act.program}><Icon name="dumbbell" size={14} /> Exercises</button>
-                    <button className="btn sm ghost" onClick={act.rules}><Icon name="trendup" size={14} /> Progression</button>
-                    <button className="btn sm ghost" onClick={act.login}><Icon name="lock" size={14} /> {c.login ? 'Sign-in' : 'Create sign-in'}</button>
-                    <button className="btn sm ghost" onClick={act.link}><Icon name="link" size={14} /> {partner ? 'Linked' : 'Link'}</button>
-                    <button className="btn sm ghost" onClick={act.schedulePdf}><Icon name="send" size={14} /> Schedule PDF</button>
-                    <button className="btn sm ghost" onClick={act.analytics}><Icon name="chart" size={14} /> Analytics</button>
-                </div>
-                <button className="btn sm ghost danger xcdremove" onClick={act.remove}><Icon name="trash" size={14} /> Remove</button>
-            </div>
             )}
         </div>
     );

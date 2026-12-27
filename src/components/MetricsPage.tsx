@@ -12,7 +12,8 @@ interface Metrics {
     range: { from: string; to: string; days: number };
     logins: { ok: number; failed: number; byRole: { admin: number; tech: number; client: number }; byDay: DayN[] };
     active: { dau: number; wau: number; mau: number; byDay: DayN[] };
-    clients: { total: number; added: number; removed: number };
+    clients: { total: number; added: number; removed: number; byAccessStatus?: { verified: number; pending: number; approved: number; rejected: number } };
+    verification?: { otpSent: number; otpFailed: number; approved: number; rejected: number };
     calls: { started: number; count: number; totalSec: number; avgSec: number; relayShare: number; byDay: { day: string; n: number; sec: number }[] };
     emails: { sent: number; failed: number; byKind: Record<string, { sent: number; failed: number }>; byDay: { day: string; sent: number; failed: number }[] };
     errors: { api: number; js: number | null; byDay: DayN[] };
@@ -81,6 +82,14 @@ export const MetricsPage = () => {
                         <Tile label="Sign-ins" value={String(m.logins.ok)} sub={`${m.logins.failed} failed · Navin ${m.logins.byRole.admin} · clients ${m.logins.byRole.client}`} tone={m.logins.failed > 10 ? 'warn' : undefined} />
                         <Tile label="Active people" value={`${m.active.dau} today`} sub={`${m.active.wau} this week · ${m.active.mau} this month`} />
                         <Tile label="Clients" value={String(m.clients.total)} sub={`${m.clients.added} added · ${m.clients.removed} removed`} />
+                        {m.verification && m.clients.byAccessStatus && (
+                            <Tile
+                                label="Email checks"
+                                value={`${m.clients.byAccessStatus.pending} pending`}
+                                sub={`${m.verification.otpSent} codes sent · ${m.verification.otpFailed} wrong · ${m.verification.approved} approved · ${m.verification.rejected} rejected`}
+                                tone={m.clients.byAccessStatus.pending ? 'warn' : undefined}
+                            />
+                        )}
                         <Tile label="Calls" value={String(m.calls.count)} sub={`${mins(m.calls.totalSec)} total · ${mins(m.calls.avgSec)} average`} />
                         <Tile label="Emails" value={String(m.emails.sent)} sub={`${m.emails.failed} failed`} tone={m.emails.failed ? 'warn' : undefined} />
                         <Tile label="Errors" value={String(m.errors.api)} sub={`server${m.errors.js !== null ? ` · ${m.errors.js} in the browser this month` : ''}`} tone={m.errors.api ? 'bad' : undefined} />
