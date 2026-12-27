@@ -6,7 +6,7 @@ import { PhoneInput, phoneError } from './PhoneInput';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { PeerCall } from '../video/PeerCall';
 import { SignalClient, type GuestMsg } from '../video/SignalClient';
-import { signalUrl } from '../video/config';
+import { makeSignalClient } from '../video/config';
 import { RemoteAudio, VideoView } from '../video/VideoView';
 import { Icon } from '../ui';
 import { getCloudSession, getToken, request } from '../cloud/api';
@@ -51,7 +51,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60)
 
 export default function GuestJoin() {
     const start = useMemo(parseHash, []);
-    const signal = useMemo(() => new SignalClient(signalUrl()), []);
+    const signal = useMemo(() => makeSignalClient(), []);
     const [code, setCode] = useState(start.code);
     const [codeIn, setCodeIn] = useState('');
     const [pin, setPin] = useState(start.pin);

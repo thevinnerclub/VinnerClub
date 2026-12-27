@@ -1,16 +1,27 @@
 // Call configuration. Override with env vars (see .env.example).
 import { request } from '../cloud/api';
 import { setServerQuality } from './quality';
+import { DATA_MODE } from '../cloud/config';
+import { SignalClient } from './SignalClient';
 
 const env = import.meta.env;
 
-/** WebSocket address of the signaling server. Defaults to /signal on the same host. */
+/**
+ * How calls find each other. VITE_SIGNAL_URL set: that WebSocket server. Otherwise 'http': call setup
+ * messages go through the API (/api/signal/*), which works on Vercel with no extra server. Only the
+ * browser-only demo (VITE_DATA_MODE=local) still uses the same-host WebSocket at /signal.
+ */
 export const signalUrl = (): string => {
     const explicit = env.VITE_SIGNAL_URL;
     if (explicit) return explicit;
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${proto}//${window.location.host}/signal`;
+    if (DATA_MODE === 'local') {
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        return `${proto}//${window.location.host}/signal`;
+    }
+    return 'http';
 };
+
+export const makeSignalClient = () => new SignalClient(signalUrl());
 
 // STUN only helps each browser discover its public address; no media goes through it.
 // TURN (our coturn server, see deploy/coturn) relays the call when the two can't connect directly,

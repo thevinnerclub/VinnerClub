@@ -15,7 +15,8 @@ Vinner has three parts that must be online:
 | Part | What it does | Where it can run |
 |---|---|---|
 | App + API | The pages, sign-in and saving data | Render, Railway, any Node host, or Vercel |
-| Call server (`/signal`) | Connects the two sides of a video call. It keeps a WebSocket open | Render, Railway, any Node host. **Not Vercel** (no WebSockets) |
+| Call setup (`/api/signal/*`) | Connects the two sides of a video call over plain HTTPS, stored in Neon (`hx_sig_*` tables) | Anywhere the API runs, **including Vercel** |
+| Call server (`/signal`, optional) | The same job over a WebSocket. Only used when `VITE_SIGNAL_URL` is set | Render, Railway, any Node host. **Not Vercel** (no WebSockets) |
 | Database | Clients, sessions, invoices, logs | Neon (Postgres) |
 
 Plus a **TURN relay** for calls that can't connect directly (Cloudflare or Metered).
@@ -31,10 +32,24 @@ Plus a **TURN relay** for calls that can't connect directly (Cloudflare or Meter
 * One service runs everything, so there's only one address and one set of settings.
 * `render.yaml` in this folder sets it up for you.
 
-### Other option: Vercel + a small call server
+### Other option: Vercel
 
-Vercel serves the app and API, and a second service (Render or Railway) runs only the call server.
-Use this if you already prefer Vercel. Note that Vercel's free **Hobby** plan is for personal, non-commercial use,
+Vercel serves the app and API. **Video calls work there with no extra host or setting**: with `VITE_SIGNAL_URL`
+empty, the browser sends call setup messages to `/api/signal/send` and waits for answers with a long poll on
+`/api/signal/poll` (up to 20 s per request). Messages wait in the Neon table `hx_sig_inbox` for two minutes.
+Setup of a call can take up to about a second longer than with a WebSocket; the video itself still goes
+browser to browser. Camera and microphone need HTTPS, which Vercel provides.
+
+To use a separate WebSocket call server instead (Render or Railway running `npm start`), set `VITE_SIGNAL_URL`
+to `wss://<that-host>/signal` at build time. `render.yaml` still describes that service.
+
+**TURN:** no TURN relay is configured until you add one. With STUN only, calls between strict networks (some
+office Wi-Fi, mobile data behind CGNAT) can fail to connect. Add Cloudflare TURN
+(`HYBRIX_CLOUDFLARE_TURN_KEY_ID` as a normal variable, `HYBRIX_CLOUDFLARE_TURN_KEY_SECRET` as a sensitive one) or
+Metered (`HYBRIX_METERED_APP` normal, `HYBRIX_METERED_API_KEY` sensitive) in the Vercel project; `server/turn.js`
+already supports both (see section 3).
+
+Note that Vercel's free **Hobby** plan is for personal, non-commercial use,
 so a paid coaching business needs **Vercel Pro**.
 
 ---

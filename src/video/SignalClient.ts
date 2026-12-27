@@ -1,4 +1,6 @@
 import type { LiveAction } from '../liveFlow';
+import { getToken } from '../cloud/api';
+import { API_URL } from '../cloud/config';
 // Browser side of call signaling: one WebSocket per tab, shared by every call room.
 export type PeerRole = 'trainer' | 'client';
 
@@ -122,6 +124,17 @@ export class SignalClient {
     private holds = 0;
     private retries = 0;
     private timer: number | undefined;
+    // HTTP transport state
+    private httpOpen = false;
+    private polling = false;
+    private after = 0;
+    private outbox: unknown[] = [];
+    private sending = false;
+    private sendFails = 0;
+    private flushTimer: number | undefined;
+    private flushDue = 0;
+    private leaveHook: (() => void) | null = null;
+    /** 'http' to use the API (works on Vercel), or the address of a WebSocket signaling server. */
     private readonly url: string;
 
     constructor(url: string) {
@@ -242,7 +255,12 @@ export class SignalClient {
         this.raw({ type: 'signal', room, to, data });
     }
 
+    private get http() {
+        return this.url === 'http';
+    }
+
     private isOpen() {
+        if (this.http) return this.httpOpen;
         return !!this.ws && this.ws.readyState === WebSocket.OPEN;
     }
 
@@ -251,7 +269,140 @@ export class SignalClient {
     }
 
     private raw(m: unknown) {
-        if (this.isOpen()) this.ws?.send(JSON.stringify(m));
+        if (!this.isOpen()) return;
+        if (this.http) this.enqueue(m);
+        else this.ws?.send(JSON.stringify(m));
+    }
+
+    /** Send everything a fresh connection needs: states, watches, joins, queued requests. */
+    private opened() {
+        // Session states first, so a client's rejoin below finds the session open
+        for (const [room, st] of this.published) this.raw({ type: 'state', room, ...st });
+        for (const [room, st] of [...this.published]) if (!st.live) this.published.delete(room);
+        for (const room of this.watchers.keys()) this.raw({ type: 'watch', room });
+        for (const [room, r] of this.rooms) this.raw({ type: 'join', room, peerId: this.peerId, role: r.role, name: r.name });
+        const q = this.queue;
+        this.queue = [];
+        for (const m of q) this.raw(m);
+        this.openListeners.forEach((f) => f());
+    }
+
+    private dispatch(m: ServerMsg) {
+        if (m.type === 'room-state') {
+            this.lastStates.set(m.room, { state: m.state, offset: m.now - Date.now() });
+            this.watchers.get(m.room)?.forEach((f) => f(m.state, m.now));
+        }
+        if (m.room) this.listeners.get(m.room)?.forEach((l) => l(m));
+        this.anyListeners.forEach((f) => f(m as unknown as GuestMsg));
+    }
+
+    // ---- HTTP transport: messages go out with POST /api/signal/send, come in with a long poll
+
+    private authHeaders(): Record<string, string> {
+        const token = getToken();
+        return token ? { authorization: `Bearer ${token}` } : {};
+    }
+
+    /** Queue a message. Call setup messages go within 25 ms, chatter (typing, view size, acks) is grouped for 150 ms. */
+    private enqueue(m: unknown) {
+        if (this.outbox.length >= 500) this.outbox.shift();
+        this.outbox.push(m);
+        const x = m as { type?: string; data?: SignalData };
+        const urgent = x.type !== 'signal' || !!(x.data?.description || x.data?.candidate || x.data?.bye);
+        this.schedule(urgent ? 25 : 150);
+    }
+
+    private schedule(ms: number) {
+        if (this.flushTimer !== undefined && this.flushDue <= Date.now() + ms) return;
+        window.clearTimeout(this.flushTimer);
+        this.flushDue = Date.now() + ms;
+        this.flushTimer = window.setTimeout(() => void this.flush(), ms);
+    }
+
+    private async flush() {
+        this.flushTimer = undefined;
+        if (this.sending || !this.outbox.length) return;
+        this.sending = true;
+        const batch = this.outbox.splice(0, 50);
+        try {
+            const res = await fetch(`${API_URL}/api/signal/send`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', ...this.authHeaders() },
+                body: JSON.stringify({ peerId: this.peerId, msgs: batch }),
+                keepalive: JSON.stringify(batch).length < 60000,
+                cache: 'no-store',
+            });
+            // A refused batch (too big, bad) is dropped; busy or down is tried again
+            if (res.status >= 500 || res.status === 429) throw new Error(String(res.status));
+            this.sendFails = 0;
+        } catch {
+            this.outbox.unshift(...batch);
+            this.sendFails += 1;
+            this.sending = false;
+            this.schedule(Math.min(8000, 500 * 2 ** Math.min(this.sendFails, 5)));
+            return;
+        }
+        this.sending = false;
+        if (this.outbox.length) this.schedule(25);
+    }
+
+    private connectHttp() {
+        if (this.polling) return;
+        this.polling = true;
+        window.clearTimeout(this.timer);
+        this.setStatus(this.retries ? 'reconnecting' : 'connecting');
+        if (!this.leaveHook) {
+            this.leaveHook = () => {
+                // The page is going away: leave the rooms now instead of after the server's 25 s timeout
+                try {
+                    navigator.sendBeacon(`${API_URL}/api/signal/leave`, new Blob([JSON.stringify({ peerId: this.peerId })], { type: 'application/json' }));
+                } catch {
+                    // best effort
+                }
+            };
+            window.addEventListener('pagehide', this.leaveHook);
+        }
+        void this.pollLoop();
+    }
+
+    private async pollLoop() {
+        while (this.polling) {
+            if (!this.wanted() && this.httpOpen) {
+                // Nothing to listen for any more: stop polling (the server drops this peer after its timeout)
+                this.polling = false;
+                this.httpOpen = false;
+                this.setStatus('idle');
+                return;
+            }
+            const ctl = new AbortController();
+            const kill = window.setTimeout(() => ctl.abort(), 30000);
+            try {
+                const res = await fetch(`${API_URL}/api/signal/poll?peer=${encodeURIComponent(this.peerId)}&after=${this.after}&wait=${this.httpOpen ? 20000 : 0}`, {
+                    headers: this.authHeaders(),
+                    signal: ctl.signal,
+                    cache: 'no-store',
+                });
+                if (!res.ok) throw new Error(String(res.status));
+                const r = (await res.json()) as { msgs: Array<{ id: number; msg: ServerMsg }>; last: number; resync?: boolean };
+                this.retries = 0;
+                if (!this.httpOpen) {
+                    this.httpOpen = true;
+                    this.setStatus('open');
+                    this.opened();
+                } else {
+                    this.setStatus('open');
+                    // The server had dropped this browser from its rooms (it was away too long): join again
+                    if (r.resync) this.opened();
+                }
+                this.after = Math.max(this.after, r.last);
+                for (const x of r.msgs) this.dispatch(x.msg);
+            } catch {
+                this.setStatus('reconnecting');
+                await new Promise((res) => (this.timer = window.setTimeout(res, Math.min(8000, 500 * 2 ** this.retries++))));
+            } finally {
+                window.clearTimeout(kill);
+            }
+        }
     }
 
     private setStatus(s: SignalStatus) {
@@ -261,6 +412,7 @@ export class SignalClient {
     }
 
     private connect() {
+        if (this.http) return this.connectHttp();
         if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) return;
         window.clearTimeout(this.timer);
         this.setStatus(this.retries ? 'reconnecting' : 'connecting');
@@ -275,15 +427,7 @@ export class SignalClient {
         ws.onopen = () => {
             this.retries = 0;
             this.setStatus('open');
-            // Session states first, so a client's rejoin below finds the session open
-            for (const [room, st] of this.published) this.raw({ type: 'state', room, ...st });
-            for (const [room, st] of [...this.published]) if (!st.live) this.published.delete(room);
-            for (const room of this.watchers.keys()) this.raw({ type: 'watch', room });
-            for (const [room, r] of this.rooms) this.raw({ type: 'join', room, peerId: this.peerId, role: r.role, name: r.name });
-            const q = this.queue;
-            this.queue = [];
-            for (const m of q) this.raw(m);
-            this.openListeners.forEach((f) => f());
+            this.opened();
         };
         ws.onmessage = (e) => {
             let m: ServerMsg;
@@ -292,12 +436,7 @@ export class SignalClient {
             } catch {
                 return;
             }
-            if (m.type === 'room-state') {
-                this.lastStates.set(m.room, { state: m.state, offset: m.now - Date.now() });
-                this.watchers.get(m.room)?.forEach((f) => f(m.state, m.now));
-            }
-            if (m.room) this.listeners.get(m.room)?.forEach((l) => l(m));
-            this.anyListeners.forEach((f) => f(m as unknown as GuestMsg));
+            this.dispatch(m);
         };
         ws.onclose = () => {
             if (this.ws === ws) this.ws = null;

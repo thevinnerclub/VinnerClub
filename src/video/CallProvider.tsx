@@ -9,7 +9,7 @@
 //   trainer hears them. Clients are never told how many others are connected.
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useNow, useStore } from '../store';
-import { loadIceServers, roomFor, signalUrl } from './config';
+import { loadIceServers, makeSignalClient, roomFor } from './config';
 import { PeerCall } from './PeerCall';
 import { SignalClient, type RoomState, type SignalStatus, type TalkState } from './SignalClient';
 import { chime } from './useSpeaking';
@@ -149,7 +149,7 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
         const t = window.setInterval(() => void loadIceServers(), 3600e3);
         return () => window.clearInterval(t);
     }, [authKey]);
-    const signal = useMemo(() => new SignalClient(signalUrl()), []);
+    const signal = useMemo(() => makeSignalClient(), []);
     const [signalStatus, setSignalStatus] = useState<SignalStatus>(signal.status);
     useEffect(() => signal.onStatus(setSignalStatus), [signal]);
 

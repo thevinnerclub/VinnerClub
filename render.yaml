@@ -1,4 +1,5 @@
 # Render Blueprint: one web service for the app, API and call server. See DEPLOY.md.
+# The WebSocket call server here is optional: calls also work over HTTP (/api/signal/*) when VITE_SIGNAL_URL is empty.
 services:
   - type: web
     name: vinner

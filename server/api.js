@@ -27,6 +27,7 @@
 // own data. Inside the API Amit is treated as an admin with who.tech = true.
 //   GET  /api/apps, POST /api/apps/settings|build|cancel|publish|link   Amit: build the phone apps on GitHub/GitLab
 //   GET  /api/apps/get/android       anyone: the published Android app;  GET /api/apps/file?t=  a signed test download
+//   POST /api/signal/send, GET /api/signal/poll, POST /api/signal/leave   call setup messages over HTTP (guests allowed)
 //   GET  /api/ice                    STUN/TURN servers for video calls, with a short-lived TURN password
 //   GET  /api/push/key               the public key browsers need to turn on call alerts
 //   POST /api/push/subscribe         { subscription } turn on call alerts in this browser
@@ -63,6 +64,7 @@ import { iceServersFor } from './turn.js';
 import { MAINT_KEY, maintActive, parseMaint, systemInfo } from './system.js';
 import { quietStore } from './quiet.js';
 import { createAppBuilds } from './appbuild.js';
+import { createSignalHub, SIGNAL_LIMITS } from './signalhub.js';
 
 const json = (status, body) => ({ status, body });
 const PUBLIC_SETTINGS = ['trainer', 'progression', 'theme', 'reports', 'clientLook', 'hours', 'plans', 'version'];
@@ -117,6 +119,8 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
     const actor = (who) => (who.tech ? 'tech' : who.kind === 'admin' ? 'admin' : who.clientId);
     const perf = createPerf({ store, env, log });
     const perfGuard = new Map(); // ip -> { n, since }: at most 120 reports per IP in 10 minutes
+    const signalGuard = new Map(); // ip -> { n, since }: at most 900 call messages per IP per minute
+    const signal = createSignalHub({ store });
     const roles = async () => {
         try {
             return cleanRoles(JSON.parse((await store.getMeta('roles')) || 'null'));
@@ -547,6 +551,40 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
                 } catch (e) {
                     return json(e.status || 500, { error: e.message });
                 }
+            }
+
+            // Call signaling over HTTP. Open to guests; a token (when sent) says who may start sessions or join rooms.
+            if (path.startsWith('/api/signal/')) {
+                const hasAuth = !!(headers.authorization || headers.Authorization);
+                const sw = hasAuth ? await whoIs(headers) : null;
+                const auth = { staff: sw?.kind === 'admin', clientId: sw?.kind === 'client' ? sw.clientId : '', ip: ip || '?', label: sw ? userOf(sw) : 'guest' };
+                try {
+                    if (path === '/api/signal/send' && method === 'POST') {
+                        const t = Date.now();
+                        const g = signalGuard.get(ip);
+                        if (g && t - g.since < 60000 && g.n >= 900) return json(429, { error: 'Too many call messages. Wait a moment.' });
+                        if (!g || t - g.since >= 60000) signalGuard.set(ip, { n: 1, since: t });
+                        else g.n += 1;
+                        if (signalGuard.size > 5000) signalGuard.clear();
+                        const msgs = Array.isArray(body?.msgs) ? body.msgs : [];
+                        if (msgs.length > SIGNAL_LIMITS.maxMsgs) return json(413, { error: 'Too many messages at once.' });
+                        if (msgs.some((m) => JSON.stringify(m ?? null).length > SIGNAL_LIMITS.maxMsgBytes)) return json(413, { error: 'Message too big.' });
+                        await signal.handle(String(body?.peerId ?? ''), auth, msgs);
+                        return json(200, { ok: true });
+                    }
+                    if (path === '/api/signal/poll' && method === 'GET') {
+                        const r = await signal.poll(String(query.peer ?? ''), auth, Math.max(0, Number(query.after) || 0), Math.min(20000, Math.max(0, Number(query.wait) || 0)));
+                        return json(200, r);
+                    }
+                    if (path === '/api/signal/leave' && method === 'POST') {
+                        await signal.leave(String(body?.peerId ?? ''));
+                        return json(200, { ok: true });
+                    }
+                } catch (e) {
+                    log.error?.('[vinner] signaling error:', e);
+                    return json(503, { error: 'The call server is busy. Trying again.' });
+                }
+                return json(404, { error: 'Not found' });
             }
 
             const who = await whoIs(headers);
@@ -1044,11 +1082,11 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
     const handle = async (req) => {
         const t = Date.now();
         const res = await inner(req);
-        if (req.path !== '/api/perf/report') perf.api(req.path, res.status, Date.now() - t);
+        if (req.path !== '/api/perf/report' && req.path !== '/api/signal/poll') perf.api(req.path, res.status, Date.now() - t);
         if (res.status >= 500 && res.status !== 503) void security.onServerError().catch(() => 0);
         return res;
     };
-    return { handle, usage, perf, reminders, security, gcal, mailer };
+    return { handle, usage, perf, reminders, security, gcal, mailer, signal };
 }
 
 const MAX_BODY = 12 * 1024 * 1024;

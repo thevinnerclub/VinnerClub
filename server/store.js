@@ -31,6 +31,50 @@ create table if not exists hx_audit (
     action text        not null,
     detail jsonb
 );
+create table if not exists hx_sig_members (
+    room    text        not null,
+    peer_id text        not null,
+    role    text        not null,
+    name    text,
+    seen_at timestamptz not null default now(),
+    primary key (room, peer_id)
+);
+create table if not exists hx_sig_peers (
+    peer_id text primary key,
+    who     text,
+    seen_at timestamptz not null default now()
+);
+create table if not exists hx_sig_state (
+    room       text primary key,
+    live       boolean     not null,
+    started_at bigint,
+    ends_at    bigint,
+    ended_at   bigint,
+    updated_at timestamptz not null default now()
+);
+create table if not exists hx_sig_watch (
+    room    text not null,
+    peer_id text not null,
+    primary key (room, peer_id)
+);
+create table if not exists hx_sig_admitted (
+    room    text not null,
+    peer_id text not null,
+    primary key (room, peer_id)
+);
+create table if not exists hx_sig_inbox (
+    id      bigserial   primary key,
+    peer_id text        not null,
+    msg     jsonb       not null,
+    at      timestamptz not null default now()
+);
+create index if not exists hx_sig_inbox_peer_idx on hx_sig_inbox (peer_id, id);
+create index if not exists hx_sig_inbox_at_idx on hx_sig_inbox (at);
+create table if not exists hx_sig_invites (
+    code       text primary key,
+    doc        jsonb       not null,
+    updated_at timestamptz not null default now()
+);
 `;
 
 const num = (v) => Number(v) || 0;
@@ -170,6 +214,23 @@ export async function pgStore(url) {
         async changesBy(since) {
             const r = await pool.query('select updated_by as by, kind, count(*)::int as n from hx_records where updated_at >= $1 group by updated_by, kind', [since]);
             return r.rows.map((x) => ({ by: x.by, kind: x.kind, n: x.n }));
+        },
+        /** Plain query, never cached. Used by the call signaling hub. */
+        query: (text, params) => pool.query(text, params),
+        /** Run fn({ query }) inside one transaction on one connection. */
+        async tx(fn) {
+            const c = await pool.connect();
+            try {
+                await c.query('begin');
+                const r = await fn(c);
+                await c.query('commit');
+                return r;
+            } catch (e) {
+                await c.query('rollback').catch(() => undefined);
+                throw e;
+            } finally {
+                c.release();
+            }
         },
         async close() {
             await pool.end();

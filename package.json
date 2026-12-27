@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:signal": "node scripts/signal-smoke.mjs",
+    "test:signal-http": "node scripts/signal-http-smoke.mjs",
     "db:setup": "node scripts/db.mjs setup",
     "db:seed": "node scripts/seed.mjs",
     "db:check": "node scripts/db.mjs check",
