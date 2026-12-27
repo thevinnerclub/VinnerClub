@@ -24,9 +24,9 @@ Plus a **TURN relay** for calls that can't connect directly (Cloudflare or Meter
 ### Recommended: one Render service + Neon + Cloudflare TURN
 
 ```
- phones / laptops â”€â”€httpsâ”€â”€â–¶  Render: npm start  â”€â”€â–¶  Neon Postgres
+ phones / laptops ──https──▶  Render: npm start  ──▶  Neon Postgres
                               (app + API + /signal)
-          â””â”€â”€â”€â”€ video goes direct, or through Cloudflare TURN when blocked
+          └──── video goes direct, or through Cloudflare TURN when blocked
 ```
 
 * One service runs everything, so there's only one address and one set of settings.
@@ -96,7 +96,7 @@ Set up **one** of these. Vinner's server fetches short-lived logins, and the key
 The first **1,000 GB a month is free**, then $0.05 per GB.
 
 1. Sign up at **dash.cloudflare.com** (no website or domain needed).
-2. Go to **Realtime â†’ TURN Server** and **Create** a TURN key, named for example `vinner`.
+2. Go to **Realtime → TURN Server** and **Create** a TURN key, named for example `vinner`.
 3. Copy the **Key ID** and the **secret**. The secret is shown only once.
 4. Add to `.env.local` (and later to your host's settings):
    ```
@@ -120,7 +120,7 @@ If both are set, Vinner uses Cloudflare. The server asks for new logins every ho
 (Metered). If the service can't be reached, it keeps using the last logins it got.
 
 **Check it:** sign in as Navin, open **System**, and look at the **Video calls** card. "TURN relay" should say
-Cloudflare or Metered, with `turn:` addresses under "Servers". Then go to **Settings â†’ Video calls â†’ Check call
+Cloudflare or Metered, with `turn:` addresses under "Servers". Then go to **Settings → Video calls → Check call
 connection**. It should say the TURN server is answering. Test once with the phone on mobile data.
 
 (Own server instead? See `deploy/coturn/SETUP.md`.)
@@ -131,7 +131,7 @@ connection**. It should say the TURN server is answering. Test once with the pho
 
 1. Put the project on GitHub or GitLab (a private repository is fine).
    * Don't commit `.env.local`, `data/` or `backups/` (they're in `.gitignore`).
-2. Sign up at **render.com** â†’ **New â†’ Blueprint** â†’ pick the repository.
+2. Sign up at **render.com** → **New → Blueprint** → pick the repository.
    Render reads `render.yaml` and creates a web service called `vinner`.
 3. When asked, fill in the secret settings:
    | Setting | Value |
@@ -144,7 +144,7 @@ connection**. It should say the TURN server is answering. Test once with the pho
    `HYBRIX_TOKEN_SECRET` is generated for you. `VITE_DATA_MODE=cloud` is already set.
 4. Render builds (`npm install && npm run build`) and starts (`npm start`). After a few minutes the app is at
    `https://vinner.onrender.com` (or similar).
-5. Optional: **Settings â†’ Custom Domains** to use your own address, for example `vinner.club`.
+5. Optional: **Settings → Custom Domains** to use your own address, for example `vinner.club`.
 
 **Plan:** Render's free plan stops the service after 15 minutes without visitors, and it takes about a minute to
 start again. That's fine for trying it out, but the first client in the morning would wait, and the call server
@@ -162,8 +162,8 @@ Vercel runs the app and API (`api/index.js`). The call server needs a second, sm
 
 1. **Call server**: create a Render web service from the same repository, using `npm start` (same build).
    Note its address, for example `vinner-calls.onrender.com`.
-2. **Vercel**: **Add New â†’ Project** â†’ import the repository. Vercel reads `vercel.json`.
-3. In **Settings â†’ Environment Variables** add:
+2. **Vercel**: **Add New → Project** → import the repository. Vercel reads `vercel.json`.
+3. In **Settings → Environment Variables** add:
    | Setting | Value |
    |---|---|
    | `DATABASE_URL` | Neon connection string |
@@ -240,7 +240,7 @@ Usually 15 to 25 % of calls need the relay. With mostly mobile data or office Wi
 
 | Service | Free allowance | 20 calls a day needs | Enough? |
 |---|---|---|---|
-| **Metered TURN** | 20 GB/month (counts traffic in and out) | about 200 to 330 GB (90 to 150 relayed calls Ã— ~2.2 GB) | **No.** Only about 9 relayed hour-long calls a month |
+| **Metered TURN** | 20 GB/month (counts traffic in and out) | about 200 to 330 GB (90 to 150 relayed calls × ~2.2 GB) | **No.** Only about 9 relayed hour-long calls a month |
 | **Cloudflare TURN** | 1,000 GB/month | about 100 to 165 GB (~1.1 GB per relayed call); 660 GB even if every call were relayed | **Yes, with room to spare** |
 | **Neon** | 1 GB storage, 100 compute-hours | Data is tiny (a few MB). The database only wakes when something is saved (see below) | **Yes** on Render. Watch "Compute" in Neon's dashboard |
 | **Render free** | Sleeps after 15 min idle | A call server that stays up | **No for real clients.** Use a paid instance |
@@ -287,7 +287,7 @@ Settings > Metrics shows sign-ins, active people (today, week, month), clients a
 - A client with a **Gmail** address (gmail.com or googlemail.com) confirms it with a 6-digit code sent to that address. The code works for 10 minutes and once, is stored hashed, locks after 5 wrong tries, and is limited to 1 per minute and 5 per hour per address.
 - Any **other** address cannot get a code. It waits in **Clients > Email approvals**, where Navin or Amit presses Approve (this creates the login if the client has none and emails the username and a temporary password), Reject (blocks sign-in at once, also for a client who is already signed in) or Reopen.
 - Existing clients are treated as verified. Run 
-pm run db:access once to stamp them (safe to repeat).
+npm run db:access once to stamp them (safe to repeat).
 - **HYBRIX_REQUIRE_VERIFIED** (default off): when `1` or `true`, pending clients are held back (non-Gmail cannot sign in until approved; unverified Gmail clients see only the code screen). Keep it off until SMTP_PASS works, because codes and credential emails need email sending. Do not set it in Vercel before that.
 - Codes, reset codes and approval emails are untested live until SMTP_PASS is added (as a Sensitive variable).
 
@@ -298,7 +298,7 @@ pm run db:access once to stamp them (safe to repeat).
 - [ ] `HYBRIX_TOKEN_SECRET` set
 - [ ] `VITE_DATA_MODE=cloud`
 - [ ] TURN keys set, and the System page shows the provider
-- [ ] Demo client logins replaced with real ones (Clients â†’ client â†’ Sign-in)
+- [ ] Demo client logins replaced with real ones (Clients → client → Sign-in)
 - [ ] System page shows nothing under "To fix before launch"
 - [ ] A test call with one phone on mobile data
 - [ ] `npm run db:backup` works, or Neon's restore points are on
@@ -331,7 +331,7 @@ Clients without an email, or who turned off "Calendar invites" in their profile,
 
 ## Phone apps (optional)
 
-On the server, for Settings â†’ Phone apps:
+On the server, for Settings → Phone apps:
 
 | Setting | |
 |---|---|

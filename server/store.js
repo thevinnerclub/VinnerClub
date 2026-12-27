@@ -50,6 +50,7 @@ create table if not exists hx_sig_peers (
     who     text,
     seen_at timestamptz not null default now()
 );
+alter table hx_sig_peers add column if not exists key_hash text;
 create table if not exists hx_sig_state (
     room       text primary key,
     live       boolean     not null,
@@ -205,6 +206,11 @@ export async function pgStore(url) {
         async setMeta(key, value) {
             await pool.query('insert into hx_meta (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value', [key, value]);
         },
+        /** Adds 1 to the "tries" number inside a JSON meta value in one statement (safe when guesses arrive together). Returns the new count, or null when the key is missing. */
+        async bumpTries(key) {
+            const r = await pool.query("update hx_meta set value = jsonb_set(value::jsonb, '{tries}', to_jsonb(coalesce((value::jsonb->>'tries')::int, 0) + 1))::text where key = $1 returning (value::jsonb->>'tries')::int as n", [key]);
+            return r.rows[0]?.n ?? null;
+        },
         async audit(actor, action, detail) {
             await pool.query('insert into hx_audit (actor, action, detail) values ($1, $2, $3)', [actor ?? null, action, detail ? JSON.stringify(detail) : null]).catch(() => undefined);
         },
@@ -246,7 +252,8 @@ export async function pgStore(url) {
                 kinds: Object.fromEntries(kinds.rows.map((x) => [x.kind, x.n])),
             };
         },
-        /** Plain query, never cached. Used by the call signaling hub. */        query: (text, params) => pool.query(text, params),
+        /** Plain query, never cached. Used by the call signaling hub. */
+        query: (text, params) => pool.query(text, params),
         /** Run fn({ query }) inside one transaction on one connection. */
         async tx(fn) {
             const c = await pool.connect();
@@ -348,6 +355,20 @@ export function fileStore(file) {
             db.meta[key] = value;
             save();
         },
+        /** Adds 1 to the "tries" number inside a JSON meta value in one statement (safe when guesses arrive together). Returns the new count, or null when the key is missing. */
+        async bumpTries(key) {
+            if (db.meta[key] === undefined) return null;
+            let v = {};
+            try {
+                v = JSON.parse(db.meta[key]) ?? {};
+            } catch {
+                v = {};
+            }
+            v.tries = (Number(v.tries) || 0) + 1;
+            db.meta[key] = JSON.stringify(v);
+            save();
+            return v.tries;
+        },
         async audit(actor, action, detail) {
             const list = db.audit ?? [];
             const id = (list.length ? Math.max(...list.map((x) => x.id || 0)) : 0) + 1;
@@ -396,7 +417,8 @@ export function fileStore(file) {
             return { events: [...ev.values()], changes: [...ch.values()], kinds };
         },
         async close() {
-            clearTimeout(timer); if (file) fs.writeFileSync(file, JSON.stringify(db));
+            clearTimeout(timer);
+            if (file) fs.writeFileSync(file, JSON.stringify(db));
         },
     };
 }

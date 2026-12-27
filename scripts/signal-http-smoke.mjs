@@ -19,16 +19,18 @@ const quiet = { warn() { }, error: console.error };
 /** One browser: sends messages and long-polls its inbox through an API instance's handler. */
 const peer = (api, id, { token = '', ip = id } = {}) => {
     const headers = token ? { authorization: `Bearer ${token}` } : {};
+    const key = `key-of-${id}-0123456789`;
     const p = {
         id,
+        key,
         inbox: [],
         after: 0,
         resync: false,
         async send(...msgs) {
-            return api.handle({ method: 'POST', path: '/api/signal/send', body: { peerId: id, msgs }, headers, ip });
+            return api.handle({ method: 'POST', path: '/api/signal/send', body: { peerId: id, key, msgs }, headers, ip });
         },
         async pump(wait = 0) {
-            const r = await api.handle({ method: 'GET', path: '/api/signal/poll', query: { peer: id, after: String(p.after), wait: String(wait) }, headers, ip });
+            const r = await api.handle({ method: 'GET', path: '/api/signal/poll', query: { peer: id, key, after: String(p.after), wait: String(wait) }, headers, ip });
             assert.equal(r.status, 200);
             p.after = r.body.last;
             p.resync = r.body.resync;
@@ -186,10 +188,18 @@ const settle = async (...peers) => {
     const fresh = peer(api, 'fresh-peer');
     check((await fresh.pump()).resync === true, 'a first poll asks the browser to send its joins');
     check((await fresh.pump()).resync === false, 'later polls do not');
-    const gone = await api.handle({ method: 'POST', path: '/api/signal/leave', body: { peerId: 'c1' }, headers: {}, ip: 'x' });
+    const gone = await api.handle({ method: 'POST', path: '/api/signal/leave', body: { peerId: 'c1', key: clients[0].key }, headers: {}, ip: 'x' });
     await settle(coach2, clients[0]);
     check(gone.status === 200 && coach2.count((m) => m.type === 'peer-left' && m.peerId === 'c1') === 1, 'leave removes the peer from its rooms at once');
     check(clients[0].resync === true, 'a peer that left is asked to join again on its next poll');
+
+    // ---- a peer id is bound to the key that first used it
+    const thief = (path, extra) => api.handle({ method: path === '/api/signal/poll' ? 'GET' : 'POST', path, query: { peer: 'coach2', key: 'some-other-key-0123456789', after: '0', wait: '0' }, body: { peerId: 'coach2', key: 'some-other-key-0123456789', ...extra }, headers: {}, ip: 'thief' });
+    check((await thief('/api/signal/poll')).status === 403, 'polling another peer inbox with the wrong key is refused');
+    check((await thief('/api/signal/send', { msgs: [{ type: 'leave', room: room('c1') }] })).status === 403, 'sending as another peer with the wrong key is refused');
+    check((await thief('/api/signal/leave')).status === 403, 'leaving for another peer with the wrong key is refused');
+    check((await api.handle({ method: 'GET', path: '/api/signal/poll', query: { peer: 'nokey', after: '0', wait: '0' }, headers: {}, ip: 'thief' })).status === 403, 'a poll without a key is refused');
+    check((await coach2.pump()) !== null && coach2.has((m) => m.type === 'replaced') === false, 'the real owner still polls normally');
 }
 
 // ---- 2. A peer that stops polling is swept (injected clock)
@@ -197,8 +207,8 @@ const settle = async (...peers) => {
 {
     let t = 1_000_000;
     const hub = createSignalHub({ store: fileStore(null), now: () => t });
-    const staff = { staff: true, clientId: '', ip: 'a' };
-    const cli = { staff: false, clientId: 'cx', ip: 'b' };
+    const staff = { staff: true, clientId: '', ip: 'a', peerKey: 'staff-peer-key-0123456789' };
+    const cli = { staff: false, clientId: 'cx', ip: 'b', peerKey: 'client-peer-key-0123456789' };
     const drain = async (id, auth) => (await hub.poll(id, auth, 0, 0)).msgs.map((x) => x.msg);
     await hub.handle('coach', staff, [{ type: 'state', room: 't:cx', live: true, startedAt: t, endsAt: t + 3600e3 }, { type: 'join', room: 't:cx', peerId: 'coach', role: 'trainer', name: 'N' }]);
     await hub.handle('cx1', cli, [{ type: 'join', room: 't:cx', peerId: 'cx1', role: 'client', name: 'C' }]);

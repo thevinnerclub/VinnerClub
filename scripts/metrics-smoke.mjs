@@ -43,8 +43,8 @@ await api.usage.flush();
 // Coach starts a session in the signaling hub: one call_started event
 const hub = createSignalHub({ store });
 const t0 = Date.now();
-await hub.handle('coach', { staff: true, clientId: '', ip: 'x' }, [{ type: 'state', room: 't-1:c-1', live: true, startedAt: t0, endsAt: t0 + 3600e3 }]);
-await hub.handle('coach', { staff: true, clientId: '', ip: 'x' }, [{ type: 'state', room: 't-1:c-1', live: true, startedAt: t0, endsAt: t0 + 3600e3 }]); // same session again: not counted twice
+await hub.handle('coach', { staff: true, clientId: '', ip: 'x', peerKey: 'metrics-peer-key-0123456789' }, [{ type: 'state', room: 't-1:c-1', live: true, startedAt: t0, endsAt: t0 + 3600e3 }]);
+await hub.handle('coach', { staff: true, clientId: '', ip: 'x', peerKey: 'metrics-peer-key-0123456789' }, [{ type: 'state', room: 't-1:c-1', live: true, startedAt: t0, endsAt: t0 + 3600e3 }]); // same session again: not counted twice
 // Emails: one sent, one failed
 let fail = false;
 const gcal = { configured: false, canMail: async () => true, sendMail: async () => { if (fail) throw new Error('smtp down'); } };

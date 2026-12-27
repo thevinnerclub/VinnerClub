@@ -29,6 +29,7 @@ const guestId = () => {
     const a = 'abcdefghijkmnopqrstuvwxyz23456789';
     return 'g-' + [...randomBytes(10)].map((b) => a[b % a.length]).join('');
 };
+const keyOf = (key) => (typeof key === 'string' && key.length >= 16 && key.length <= 80 ? sha(key) : '');
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const num = (v) => (v === null || v === undefined ? undefined : Number(v));
@@ -100,12 +101,17 @@ function memAdapter(now) {
         async read(peerId, after) {
             return inbox.filter((x) => x.peerId === peerId && x.id > after).slice(0, 200).map((x) => ({ id: x.id, msg: x.msg }));
         },
-        /** Marks the peer (and its rooms) as seen. Returns when it was last seen before, or null. */
-        async touch(peerId, who) {
-            const prev = peers.get(peerId)?.seen ?? null;
-            peers.set(peerId, { who, seen: now() });
+        /** Marks the peer (and its rooms) as seen. Returns { ok, prev }: ok is false when the peer id is held by another key; prev is when it was last seen, or null. */
+        async touch(peerId, who, keyHash) {
+            const cur = peers.get(peerId);
+            if (cur?.keyHash && cur.keyHash !== keyHash) return { ok: false, prev: null };
+            const prev = cur?.seen ?? null;
+            peers.set(peerId, { who, seen: now(), keyHash });
             for (const m of members.values()) if (m.has(peerId)) m.get(peerId).seen = now();
-            return prev;
+            return { ok: true, prev };
+        },
+        async owns(peerId, keyHash) {
+            return peers.get(peerId)?.keyHash === keyHash;
         },
         async delPeer(peerId) {
             peers.delete(peerId);
@@ -222,15 +228,20 @@ function pgAdapter(store, now) {
         async read(peerId, after) {
             return (await q('select id, msg from hx_sig_inbox where peer_id = $1 and id > $2 order by id limit 200', [peerId, after])).map((r) => ({ id: Number(r.id), msg: r.msg }));
         },
-        async touch(peerId, who) {
+        async touch(peerId, who, keyHash) {
             const r = await q(
                 `with prev as (select seen_at from hx_sig_peers where peer_id = $1),
-                      up as (insert into hx_sig_peers (peer_id, who, seen_at) values ($1, $2, $3) on conflict (peer_id) do update set who = excluded.who, seen_at = excluded.seen_at returning 1),
-                      mem as (update hx_sig_members set seen_at = $3 where peer_id = $1 returning 1)
-                 select (select seen_at from prev) as prev`,
-                [peerId, who, at()],
+                      up as (insert into hx_sig_peers (peer_id, who, seen_at, key_hash) values ($1, $2, $3, $4)
+                             on conflict (peer_id) do update set who = excluded.who, seen_at = excluded.seen_at, key_hash = excluded.key_hash
+                             where hx_sig_peers.key_hash is null or hx_sig_peers.key_hash = excluded.key_hash returning 1),
+                      mem as (update hx_sig_members set seen_at = $3 where peer_id = $1 and exists (select 1 from up) returning 1)
+                 select (select seen_at from prev) as prev, exists (select 1 from up) as ok`,
+                [peerId, who, at(), keyHash],
             );
-            return r[0]?.prev ? new Date(r[0].prev).getTime() : null;
+            return { ok: !!r[0]?.ok, prev: r[0]?.prev ? new Date(r[0].prev).getTime() : null };
+        },
+        async owns(peerId, keyHash) {
+            return (await q('select 1 from hx_sig_peers where peer_id = $1 and key_hash = $2', [peerId, keyHash])).length > 0;
         },
         async delPeer(peerId) {
             await q('delete from hx_sig_peers where peer_id = $1', [peerId]);
@@ -568,21 +579,28 @@ export function createSignalHub({ store, now = Date.now }) {
     }
 
     return {
-        /** Run the messages one browser sent. auth = { staff, clientId, ip, label }. Database errors throw. */
+        /** Run the messages one browser sent. auth = { staff, clientId, ip, label, peerKey }. Returns false when the peer key does not match. Database errors throw. */
         async handle(peerId, auth, msgs) {
-            if (!ID_RE.test(String(peerId))) return;
+            if (!ID_RE.test(String(peerId))) return true;
+            const keyHash = keyOf(auth.peerKey);
+            if (!keyHash) return false;
             await sweep();
-            await a.touch(peerId, auth.label ?? 'anon');
+            if (!(await a.touch(peerId, auth.label ?? 'anon', keyHash)).ok) return false;
             for (const m of (Array.isArray(msgs) ? msgs : []).slice(0, 50)) await one(peerId, auth, m);
+            return true;
         },
         /**
-         * Wait for messages after `after` (an inbox id). Returns { msgs: [{ id, msg }], last, resync }.
+         * Wait for messages after `after` (an inbox id). Returns { msgs: [{ id, msg }], last, resync }, or null when the peer key does not match.
          * resync: the peer was away so long it had been removed from its rooms; the browser should join again.
          */
         async poll(peerId, auth, after = 0, waitMs = 0) {
             if (!ID_RE.test(String(peerId))) return { msgs: [], last: after, resync: false };
+            const keyHash = keyOf(auth?.peerKey);
+            if (!keyHash) return null;
             await sweep();
-            const prev = await a.touch(peerId, auth?.label ?? 'anon');
+            const t0 = await a.touch(peerId, auth?.label ?? 'anon', keyHash);
+            if (!t0.ok) return null;
+            const prev = t0.prev;
             const resync = prev === null || now() - prev > STALE_MS;
             const until = Date.now() + Math.max(0, Math.min(20000, waitMs));
             let beat = Date.now();
@@ -592,13 +610,15 @@ export function createSignalHub({ store, now = Date.now }) {
                 await new Promise((r) => setTimeout(r, Math.min(400, until - Date.now())));
                 if (Date.now() - beat > 8000) {
                     beat = Date.now();
-                    await a.touch(peerId, auth?.label ?? 'anon');
+                    await a.touch(peerId, auth?.label ?? 'anon', keyHash);
                 }
             }
         },
         /** The browser closed or navigated away: leave every room now. */
-        async leave(peerId) {
-            if (!ID_RE.test(String(peerId))) return;
+        async leave(peerId, peerKey) {
+            if (!ID_RE.test(String(peerId))) return true;
+            const keyHash = keyOf(peerKey);
+            if (!keyHash || !(await a.owns(peerId, keyHash))) return false;
             for (const room of await a.memberRooms(peerId)) await removePeer(room, peerId);
             for (const room of await a.watchRooms(peerId)) await a.delWatch(room, peerId);
             await a.delPeer(peerId); // its next poll then asks the browser to join its rooms again
@@ -613,6 +633,7 @@ export function createSignalHub({ store, now = Date.now }) {
                 });
                 await a.pushMany(r.outs ?? []);
             }
+            return true;
         },
         stats: () => a.stats(),
         /** Test helper: delete the rows of rooms whose name starts with prefix. */

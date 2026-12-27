@@ -133,6 +133,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const metricsCache = new Map(); // days -> { at, value }: the metrics page is rebuilt at most every 30 s
     const errorAudit = new Map(); // path -> time of the last api_error row
     const signalGuard = new Map(); // ip -> { n, since }: at most 900 call messages per IP per minute
+    const pollGuard = new Map(); // ip -> { n, since }: at most 600 call polls per IP per minute
     const signal = createSignalHub({ store });
     const roles = async () => {
         try {
@@ -578,6 +579,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 }
                 await store.audit(r.session.k === 'client' ? r.session.c : r.session.k, 'login', { ip });
                 if (r.session.k !== 'client') void security.onAdminLogin(r.session.k, ip).catch(() => 0);
+                // mustChange is advisory: the app asks for a new password at once, but the server does not block other calls until it is changed
                 const mustChange = !!me?.login?.mustChange;
                 return json(200, { ...(await sessionOut(r.session)), empty: (await store.count()) === 0, ...(mustChange ? { mustChange: true } : {}), ...(me ? { access: publicAccess(me) } : {}) });
             }
@@ -651,8 +653,8 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     guard.fail(gk);
                     return bad;
                 }
-                if (sha(`${await getSecret()}:${acct.identity}:${code}`) !== rec.hash) {
-                    await store.setMeta(key, JSON.stringify({ ...rec, tries: rec.tries + 1 }));
+                // Every guess is counted first, in one database statement, so guesses sent together cannot beat the 5-try limit
+                if (((await store.bumpTries(key)) ?? 99) > 5 || sha(`${await getSecret()}:${acct.identity}:${code}`) !== rec.hash) {
                     guard.fail(gk);
                     return bad;
                 }
@@ -712,7 +714,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             if (path.startsWith('/api/signal/')) {
                 const hasAuth = !!(headers.authorization || headers.Authorization);
                 const sw = hasAuth ? await whoIs(headers) : null;
-                const auth = { staff: sw?.kind === 'admin', clientId: sw?.kind === 'client' ? sw.clientId : '', ip: ip || '?', label: sw ? userOf(sw) : 'guest' };
+                const auth = { staff: sw?.kind === 'admin', clientId: sw?.kind === 'client' ? sw.clientId : '', ip: ip || '?', label: sw ? userOf(sw) : 'guest', peerKey: String((method === 'GET' ? query.key : body?.key) ?? '') };
                 try {
                     if (path === '/api/signal/send' && method === 'POST') {
                         const t = Date.now();
@@ -724,15 +726,22 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                         const msgs = Array.isArray(body?.msgs) ? body.msgs : [];
                         if (msgs.length > SIGNAL_LIMITS.maxMsgs) return json(413, { error: 'Too many messages at once.' });
                         if (msgs.some((m) => JSON.stringify(m ?? null).length > SIGNAL_LIMITS.maxMsgBytes)) return json(413, { error: 'Message too big.' });
-                        await signal.handle(String(body?.peerId ?? ''), auth, msgs);
+                        if (!(await signal.handle(String(body?.peerId ?? ''), auth, msgs))) return json(403, { error: 'This call connection belongs to another browser.' });
                         return json(200, { ok: true });
                     }
                     if (path === '/api/signal/poll' && method === 'GET') {
+                        const t = Date.now();
+                        const g = pollGuard.get(ip);
+                        if (g && t - g.since < 60000 && g.n >= 600) return json(429, { error: 'Too many call polls. Wait a moment.' });
+                        if (!g || t - g.since >= 60000) pollGuard.set(ip, { n: 1, since: t });
+                        else g.n += 1;
+                        if (pollGuard.size > 5000) pollGuard.clear();
                         const r = await signal.poll(String(query.peer ?? ''), auth, Math.max(0, Number(query.after) || 0), Math.min(20000, Math.max(0, Number(query.wait) || 0)));
+                        if (!r) return json(403, { error: 'This call connection belongs to another browser.' });
                         return json(200, r);
                     }
                     if (path === '/api/signal/leave' && method === 'POST') {
-                        await signal.leave(String(body?.peerId ?? ''));
+                        if (!(await signal.leave(String(body?.peerId ?? ''), String(body?.key ?? '')))) return json(403, { error: 'This call connection belongs to another browser.' });
                         return json(200, { ok: true });
                     }
                 } catch (e) {
@@ -880,10 +889,9 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 if (path === '/api/verify/code/check' && method === 'POST') {
                     const code = String(body?.code ?? '').replace(/\D/g, '');
                     if (!st.hash || t > st.exp) return json(400, { error: 'That code has expired. Send a new one.' });
-                    if ((st.tries ?? 0) >= 5) return json(429, { error: 'Too many wrong codes. Send a new one.', locked: true });
+                    const tries = (await store.bumpTries(key)) ?? (st.tries ?? 0) + 1; // every guess is counted first, in one database statement, so guesses sent together cannot beat the limit
+                    if (tries > 5) return json(429, { error: 'Too many wrong codes. Send a new one.', locked: true });
                     if (sha(`${await getSecret()}:${email}:${code}`) !== st.hash) {
-                        const tries = (st.tries ?? 0) + 1;
-                        await store.setMeta(key, JSON.stringify({ ...st, tries }));
                         await store.audit(cid, 'otp_failed', { client: cid, tries });
                         if (tries >= 5) {
                             await store.audit(cid, 'otp_locked', { client: cid, email });

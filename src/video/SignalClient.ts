@@ -110,6 +110,8 @@ const makeId = () => {
 
 export class SignalClient {
     readonly peerId = makeId();
+    /** Secret that proves this tab owns its peerId on the HTTP call server. */
+    private readonly peerKey = makeId() + makeId();
     status: SignalStatus = 'idle';
     private ws: WebSocket | null = null;
     private rooms = new Map<string, { role: PeerRole; name: string }>();
@@ -328,7 +330,7 @@ export class SignalClient {
             const res = await fetch(`${API_URL}/api/signal/send`, {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', ...this.authHeaders() },
-                body: JSON.stringify({ peerId: this.peerId, msgs: batch }),
+                body: JSON.stringify({ peerId: this.peerId, key: this.peerKey, msgs: batch }),
                 keepalive: JSON.stringify(batch).length < 60000,
                 cache: 'no-store',
             });
@@ -355,7 +357,7 @@ export class SignalClient {
             this.leaveHook = () => {
                 // The page is going away: leave the rooms now instead of after the server's 25 s timeout
                 try {
-                    navigator.sendBeacon(`${API_URL}/api/signal/leave`, new Blob([JSON.stringify({ peerId: this.peerId })], { type: 'application/json' }));
+                    navigator.sendBeacon(`${API_URL}/api/signal/leave`, new Blob([JSON.stringify({ peerId: this.peerId, key: this.peerKey })], { type: 'application/json' }));
                 } catch {
                     // best effort
                 }
@@ -377,7 +379,7 @@ export class SignalClient {
             const ctl = new AbortController();
             const kill = window.setTimeout(() => ctl.abort(), 30000);
             try {
-                const res = await fetch(`${API_URL}/api/signal/poll?peer=${encodeURIComponent(this.peerId)}&after=${this.after}&wait=${this.httpOpen ? 20000 : 0}`, {
+                const res = await fetch(`${API_URL}/api/signal/poll?peer=${encodeURIComponent(this.peerId)}&key=${encodeURIComponent(this.peerKey)}&after=${this.after}&wait=${this.httpOpen ? 20000 : 0}`, {
                     headers: this.authHeaders(),
                     signal: ctl.signal,
                     cache: 'no-store',

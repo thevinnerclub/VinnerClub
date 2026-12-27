@@ -63,6 +63,11 @@ export function quietStore(store, env = {}) {
         getMeta: (key) => cached(`meta:${key}`, () => store.getMeta(key)),
         /** For sign-in checks and public details only. Writes must compare with store.get, which always reads. */
         getCached: (kind, id) => cached(`rec:${kind}/${id}`, () => store.get(kind, id)),
+        async bumpTries(key) {
+            const n = await store.bumpTries(key);
+            memo.delete(`meta:${key}`);
+            return n;
+        },
         async setMeta(key, value) {
             await store.setMeta(key, value);
             memo.delete(`meta:${key}`);
