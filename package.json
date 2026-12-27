@@ -16,6 +16,8 @@
     "db:seed": "node scripts/seed.mjs",
     "db:check": "node scripts/db.mjs check",
     "db:backup": "node scripts/db.mjs backup",
+    "db:reset-password": "node scripts/db.mjs reset-password",
+    "test:auth": "node scripts/auth-smoke.mjs",
     "test:api": "node scripts/api-smoke.mjs",
     "dev:tunnel": "npx --yes cloudflared tunnel --url http://localhost:5173"
   },

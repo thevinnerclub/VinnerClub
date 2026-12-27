@@ -194,6 +194,14 @@ Three roles, highest first:
 | 3 | each client | Client | Only their own data |
 
 Amit's password: `HYBRIX_TECH_PASSWORD` on the server (`VITE_TECH_PASSWORD` in demo mode). Default `Amit@2026`, change it.
+**Changing passwords.** Everyone can change their own password in the app (clients in My profile, Navin and Amit in
+Settings > Team). A password changed in the app is saved as a salted hash in the database (`hx_meta` keys `pw_admin`
+and `pw_tech`) and wins over the environment value; the environment value stays as the starting and recovery password.
+Changing it signs out every other device. Other server instances notice the change within about 20 seconds. If a
+password is lost, run `npm run db:reset-password -- admin` (or `tech`) to remove the saved one and use the environment
+password again. Forgot-password codes are sent by email (needs SMTP; not tested live until `SMTP_PASS` is set). Navin's
+code goes to the coach email in Settings, Amit's to `HYBRIX_TECH_EMAIL`. Amit can also reset a client or Navin by hand.
+
 Each admin has fixed powers; neither can change the other's access. On Settings > Team each edits only their own title.
 
 | Tab | Shows |

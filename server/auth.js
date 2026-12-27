@@ -36,8 +36,10 @@ export const defaultPasswordsInUse = (env) => {
     if (techFrom(env).password === 'Amit@2026') out.push('HYBRIX_TECH_PASSWORD');
     return out;
 };
-export const techVer = (tech) => sha256(`tech:${tech.username}:${tech.password}`).slice(0, 20);
-export const adminVer = (admin) => sha256(`admin:${admin.username}:${admin.password}`).slice(0, 20);
+/** Session version of a password saved in the database: changes with every new password. */
+export const overrideVer = (kind, user, ov) => sha256(`${kind}:${user}:ov:${ov.version}:${ov.hash}`).slice(0, 20);
+export const techVer = (tech, ov) => (ov ? overrideVer('tech', tech.username, ov) : sha256(`tech:${tech.username}:${tech.password}`).slice(0, 20));
+export const adminVer = (admin, ov) => (ov ? overrideVer('admin', admin.username, ov) : sha256(`admin:${admin.username}:${admin.password}`).slice(0, 20));
 export const clientVer = (login) => `${login.version}:${String(login.hash).slice(0, 16)}`;
 
 const b64 = (s) => Buffer.from(s).toString('base64url');
@@ -65,17 +67,25 @@ export const newSession = (kind, ver, clientId) => {
     return { k: kind, c: clientId, v: ver, iat: now, exp: now + SESSION_DAYS * DAY };
 };
 
+/** Does this password match? source is { override: {salt, hash} } or { envPassword }. */
+export const verifySecret = (pw, source) => (source.override ? same(hashPassword(source.override.salt, pw), source.override.hash) : same(pw, source.envPassword));
+/** A new login record (salted hash) for a password. */
+export const newLogin = (username, password, version, extra = {}) => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    return { username, salt, hash: hashPassword(salt, password), version, updatedAt: new Date().toISOString(), ...extra };
+};
+
 const digits = (s) => String(s ?? '').replace(/\D/g, '');
 
 /** Find who is signing in. Returns { session } or { error }. */
-export const checkLogin = ({ admin, tech, trainer, clients }, username, password) => {
+export const checkLogin = ({ admin, tech, trainer, clients, overrides = {} }, username, password) => {
     const u = String(username ?? '').trim().toLowerCase();
     const pw = String(password ?? '');
     const wrong = { error: 'Wrong username or password.' };
     if (!u || !pw) return wrong;
-    if (tech && u === tech.username && u !== admin.username) return same(pw, tech.password) ? { session: newSession('tech', techVer(tech)) } : wrong;
+    if (tech && u === tech.username && u !== admin.username) return verifySecret(pw, { override: overrides.tech, envPassword: tech.password }) ? { session: newSession('tech', techVer(tech, overrides.tech)) } : wrong;
     if (u === admin.username || (trainer?.email && u === String(trainer.email).trim().toLowerCase())) {
-        return same(pw, admin.password) ? { session: newSession('admin', adminVer(admin)) } : wrong;
+        return verifySecret(pw, { override: overrides.admin, envPassword: admin.password }) ? { session: newSession('admin', adminVer(admin, overrides.admin)) } : wrong;
     }
     const d = digits(u);
     const c = clients.find(

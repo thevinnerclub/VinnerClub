@@ -297,8 +297,9 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
         async (username: string, password: string): Promise<string | null> => {
             if (cloud) {
                 try {
-                    const r = await request<{ token: string; session: CloudSession }>('/api/auth/login', { method: 'POST', body: { username, password }, auth: false });
+                    const r = await request<{ token: string; session: CloudSession; mustChange?: boolean }>('/api/auth/login', { method: 'POST', body: { username, password }, auth: false });
                     saveToken(r.token, r.session);
+                    if (r.mustChange) window.setTimeout(() => notify('Your coach set a temporary password. Choose your own in My profile > Change password.'), 800);
                     clearCache();
                     setLoaded(false);
                     setAuth(toAuth(r.session));

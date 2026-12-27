@@ -6,9 +6,11 @@ import { loginReel } from '../fun/reelClips';
 import { quoteOfDay } from '../fun/quotes';
 import { useNow, useStore } from '../store';
 import { Icon, Logo } from '../ui';
+import { ForgotPassword } from './ForgotPassword';
 
 export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
-    const { state, signIn } = useStore();
+    const { state, signIn, dataMode } = useStore();
+    const [forgot, setForgot] = useState(false);
     const now = useNow(1000);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -106,8 +108,16 @@ export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
                     <Icon name="lock" size={16} /> {busy ? 'Signing in' : 'Sign in'}
                 </button>
                 <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
-                    You stay signed in on this device for {SESSION_DAYS} days. Forgot your password? Ask {coach} to reset it.
+                    You stay signed in on this device for {SESSION_DAYS} days.{' '}
+                    {dataMode === 'cloud' ? (
+                        <button type="button" className="btn ghost sm" style={{ padding: 0, height: 'auto', textDecoration: 'underline' }} onClick={() => setForgot(true)}>
+                            Forgot password?
+                        </button>
+                    ) : (
+                        <>Forgot your password? Ask {coach} to reset it.</>
+                    )}
                 </p>
+                {forgot && <ForgotPassword initialUser={username} onClose={() => setForgot(false)} />}
             </form>
         </div>
     );

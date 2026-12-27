@@ -2,6 +2,7 @@
 // about me (editable by the client), how Navin reaches me, email, plan and payments, calendar and emails,
 // colours, sign-in, and the coach. Laid out for phones first; two columns on bigger screens.
 import { GetTheApp } from './GetTheApp';
+import { ChangePassword } from './ChangePassword';
 import { ContactNumbersCard } from './ContactNumbers';
 import { MyEmails } from './Emails';
 import { EmailVerify } from './EmailVerify';
@@ -32,7 +33,8 @@ const Row = ({ k, v, icon }: { k: string; v?: string | number; icon?: string }) 
 );
 
 export const ClientProfile = ({ clientId }: { clientId: string }) => {
-    const { state, signOut, setView, update, notify } = useStore();
+    const { state, signOut, setView, update, notify, dataMode } = useStore();
+    const [changingPw, setChangingPw] = useState(false);
     const layoutP = useClientLayout('profile');
     const [logging, setLogging] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -65,6 +67,7 @@ export const ClientProfile = ({ clientId }: { clientId: string }) => {
     return (
         <div className="mp">
             <style>{mpCss + calendarChoiceCss}</style>
+            {changingPw && <ChangePassword onClose={() => setChangingPw(false)} />}
             <section className="mphero">
                 <div className="mptop">
                     <PhotoPicker name={c.name} photo={c.photo} onChange={setPhoto} size={76} compact />
@@ -206,6 +209,11 @@ export const ClientProfile = ({ clientId }: { clientId: string }) => {
                                             <a className="btn sm" href={wa} target="_blank" rel="noopener noreferrer">
                                                 <Icon name="chat" size={14} /> Message {coachFirst}
                                             </a>
+                                        )}
+                                        {dataMode === 'cloud' && (
+                                            <button className="btn sm" onClick={() => setChangingPw(true)}>
+                                                <Icon name="lock" size={14} /> Change password
+                                            </button>
                                         )}
                                         <button className="btn sm ghost danger mpout" onClick={signOut}>
                                             <Icon name="logout" size={14} /> Sign out

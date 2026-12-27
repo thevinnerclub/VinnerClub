@@ -45,7 +45,7 @@
 // workout logs and weigh-ins, the templates shared with or assigned to them, the exercise library and the
 // coach's public settings. A client may only change a few things: their colours, their weight and goal
 // weight, their own workout logs and weigh-ins, and on their own sessions a reschedule request or a cancellation.
-import { adminFrom, adminVer, checkLogin, clientVer, limiter, randomSecret, readToken, signToken, techFrom, techVer } from './auth.js';
+import { adminFrom, adminVer, checkLogin, clientVer, limiter, newLogin, newSession, randomSecret, readToken, signToken, techFrom, techVer, verifySecret } from './auth.js';
 import { createUsage, monthOf } from './usage.js';
 import { createPerf } from './perf.js';
 import { geocode, reverseGeocode } from './geocode.js';
@@ -108,10 +108,16 @@ const cleanPhoto = (d) => {
 const SESSION_FIELDS = ['request', 'status', 'cancelledBy', 'cancelReason', 'cancelledAt', 'seenByTrainer'];
 
 /** Never send password hashes to the browser. */
-const safeLogin = (login) => (login ? { username: login.username, salt: '', hash: '', version: login.version, updatedAt: login.updatedAt, hasPassword: !!login.hash } : login);
+const safeLogin = (login) => (login ? { username: login.username, salt: '', hash: '', version: login.version, updatedAt: login.updatedAt, hasPassword: !!login.hash, ...(login.mustChange ? { mustChange: true } : {}) } : login);
 const outData = (kind, data) => (kind === 'clients' && data && data.login ? { ...data, login: safeLogin(data.login) } : data);
 
-export function createApi({ store, env = {}, log = console, pushLib }) {
+const RESET_WORDS = ['squat', 'lunge', 'plank', 'sprint', 'press', 'swing', 'burpee', 'row', 'jump', 'lift', 'power', 'grit'];
+/** A readable one-time password in the same style as the app's generatePassword. */
+const wordPassword = () => `${RESET_WORDS[randomInt(RESET_WORDS.length)]}-${RESET_WORDS[randomInt(RESET_WORDS.length)]}-${randomInt(1000, 10000)}`;
+const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
+const digitsOf = (s) => String(s ?? '').replace(/\D/g, '');
+
+export function createApi({ store, env = {}, log = console, pushLib, now = () => Date.now(), sendMail }) {
     store = quietStore(store, env); // idle checks are answered from memory, so the database can sleep
     const tech = techFrom(env);
     const usage = createUsage({ store, env, log });
@@ -133,6 +139,8 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
     const reminders = createReminders({ store, push, env, log });
     const userOf = (who) => (who.tech ? 'tech' : who.kind === 'admin' ? 'admin' : `client:${who.clientId}`);
     const guard = limiter();
+    const resetIp = new Map(); // ip -> [timestamps]: at most 10 reset requests per IP per hour
+    const resetLoose = new Map(); // unknown account -> [timestamps], so unknown and known accounts answer alike
     let secret = env.HYBRIX_TOKEN_SECRET || env.HYBRIX_SECRET || null;
     const getSecret = async () => {
         if (secret) return secret;
@@ -165,6 +173,48 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
     const clientsList = async () => (await store.listKind('clients')).map((r) => r.data).filter(Boolean);
     const trainer = async () => (await store.getCached('settings', 'trainer'))?.data ?? null;
 
+    const mail = sendMail ?? ((to, subject, html) => gcal.sendMail(to, subject, html));
+    /** Passwords Navin and Amit changed in the app: salted hashes in hx_meta that win over the environment values. */
+    const override = async (key) => {
+        try {
+            const o = JSON.parse((await store.getMeta(key)) || 'null');
+            return o && typeof o.salt === 'string' && typeof o.hash === 'string' && o.hash ? o : undefined;
+        } catch {
+            return undefined;
+        }
+    };
+    const credentials = async () => ({ admin: await override('pw_admin'), tech: await override('pw_tech') });
+    /** Who owns this sign-in name (as the login screen reads it)? { identity, kind, clientId?, email } or null. */
+    const findAccount = async (username) => {
+        const u = String(username ?? '').trim().toLowerCase();
+        if (!u) return null;
+        const t = await trainer();
+        if (u === tech.username && u !== admin.username) return { identity: 'tech', kind: 'tech', email: String(env.HYBRIX_TECH_EMAIL || '').trim() };
+        if (u === admin.username || (t?.email && u === String(t.email).trim().toLowerCase())) return { identity: 'admin', kind: 'admin', email: String(t?.email ?? '').trim() };
+        const d = digitsOf(u);
+        const c = (await clientsList()).find((x) => !x.deleted && (x.login?.username === u || (x.email && String(x.email).trim().toLowerCase() === u) || (d.length >= 10 && digitsOf(x.phone).slice(-10) === d.slice(-10))));
+        if (!c || !c.login?.hash) return null;
+        return { identity: `client:${c.id}`, kind: 'client', clientId: c.id, email: String(c.email ?? '').trim() };
+    };
+    /** Save a new password (hashed). Returns the session that keeps this device signed in; every other session ends. */
+    const setPassword = async (acct, pw, extra = {}) => {
+        if (acct.kind === 'client') {
+            const rec = await store.get('clients', acct.clientId);
+            const c = rec && !rec.deleted ? rec.data : null;
+            if (!c?.login) throw new Error('No login for this client.');
+            const login = { ...newLogin(c.login.username, pw, (Number(c.login.version) || 0) + 1), ...extra };
+            await store.putMany([{ kind: 'clients', id: c.id, data: { ...c, login }, deleted: false }], 'system');
+            return newSession('client', clientVer(login), c.id);
+        }
+        const key = acct.kind === 'tech' ? 'pw_tech' : 'pw_admin';
+        const cur = await override(key);
+        const user = (acct.kind === 'tech' ? tech : admin).username;
+        const { salt, hash, version, updatedAt } = newLogin(user, pw, (cur?.version || 0) + 1);
+        const ov = { salt, hash, version, updatedAt };
+        await store.setMeta(key, JSON.stringify(ov));
+        return newSession(acct.kind, acct.kind === 'tech' ? techVer(tech, ov) : adminVer(admin, ov));
+    };
+
     /** The signed-in person, still valid (password unchanged, client still there), or null. */
     const whoIs = async (headers) => {
         const h = headers.authorization || headers.Authorization || '';
@@ -172,8 +222,8 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
         if (!tok) return null;
         const p = readToken(await getSecret(), tok);
         if (!p) return null;
-        if (p.k === 'admin') return p.v === adminVer(admin) ? { kind: 'admin', p } : null;
-        if (p.k === 'tech') return p.v === techVer(tech) ? { kind: 'admin', tech: true, p } : null;
+        if (p.k === 'admin') return p.v === adminVer(admin, (await credentials()).admin) ? { kind: 'admin', p } : null;
+        if (p.k === 'tech') return p.v === techVer(tech, (await credentials()).tech) ? { kind: 'admin', tech: true, p } : null;
         if (p.k === 'client' && p.c) {
             const c = (await store.getCached('clients', p.c))?.data;
             if (!c || c.deleted || !c.login?.hash || clientVer(c.login) !== p.v) return null;
@@ -221,7 +271,9 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
             // Keep the stored password hash when the app sends a client back without it
             if (kind === 'clients' && !del && data.login && !data.login.hash && prev?.data?.login?.hash) {
                 const old = prev.data.login;
-                data.login = { ...data.login, salt: old.salt, hash: old.hash };
+                data.login = { ...data.login, salt: old.salt, hash: old.hash, version: old.version, updatedAt: old.updatedAt };
+                if (old.mustChange) data.login.mustChange = true;
+                else delete data.login.mustChange;
             }
             if (kind === 'clients' && !del && data.login) delete data.login.hasPassword;
             // Only the verification itself can mark an email verified
@@ -494,7 +546,7 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
                     void security.onLoginFailed(ip, body?.username).catch(() => 0);
                     return json(429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` });
                 }
-                const r = checkLogin({ admin, tech, trainer: await trainer(), clients: await clientsList() }, body?.username, body?.password);
+                const r = checkLogin({ admin, tech, trainer: await trainer(), clients: await clientsList(), overrides: await credentials() }, body?.username, body?.password);
                 if ('error' in r) {
                     guard.fail(key);
                     await store.audit(String(body?.username ?? '').slice(0, 60), 'login_failed', { ip });
@@ -504,7 +556,88 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
                 guard.clear(key);
                 await store.audit(r.session.k === 'client' ? r.session.c : r.session.k, 'login', { ip });
                 if (r.session.k !== 'client') void security.onAdminLogin(r.session.k, ip).catch(() => 0);
-                return json(200, { ...(await sessionOut(r.session)), empty: (await store.count()) === 0 });
+                const mustChange = r.session.k === 'client' && !!(await store.getCached('clients', r.session.c))?.data?.login?.mustChange;
+                return json(200, { ...(await sessionOut(r.session)), empty: (await store.count()) === 0, ...(mustChange ? { mustChange: true } : {}) });
+            }
+
+            // Forgotten password: a 6-digit code by email. Public; the answer never says whether the account exists.
+            if (path === '/api/auth/reset/request' && method === 'POST') {
+                const t = now();
+                const recent = (list) => (list ?? []).filter((x) => t - x < 3600e3);
+                const hits = recent(resetIp.get(ip));
+                if (hits.length >= 10) return json(429, { error: 'Too many requests from here. Try again in a while.' });
+                resetIp.set(ip, [...hits, t]);
+                if (resetIp.size > 5000) resetIp.clear();
+                const same200 = json(200, { ok: true, message: 'If that account has an email on file, a code is on its way. It works for 10 minutes.' });
+                const u = String(body?.username ?? '').trim().toLowerCase().slice(0, 120);
+                if (!u) return same200;
+                const acct = await findAccount(u);
+                const identity = acct?.identity ?? `unknown:${u}`;
+                const key = `reset_${sha(identity)}`;
+                let rec = null;
+                if (acct) {
+                    try {
+                        rec = JSON.parse((await store.getMeta(key)) || 'null');
+                    } catch {
+                        rec = null;
+                    }
+                }
+                const sent = recent(acct ? rec?.sent : resetLoose.get(identity));
+                if (sent.length && t - sent[sent.length - 1] < 60e3) return json(429, { error: 'A code was just sent. Wait a minute before asking again.' });
+                if (sent.length >= 5) return json(429, { error: 'Too many codes for this account. Try again in an hour.' });
+                if (!acct) {
+                    resetLoose.set(identity, [...sent, t]);
+                    if (resetLoose.size > 5000) resetLoose.clear();
+                    return same200;
+                }
+                const code = String(randomInt(0, 1000000)).padStart(6, '0');
+                await store.setMeta(key, JSON.stringify({ hash: sha(`${await getSecret()}:${identity}:${code}`), exp: t + 10 * 60e3, tries: 0, sent: [...sent, t] }));
+                await store.audit(identity, 'reset_requested', { ip, emailOnFile: !!acct.email });
+                if (acct.email) {
+                    const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111"><h2 style="margin:0 0 8px">Reset your Vinner password</h2><p>Enter this code in Vinner to choose a new password:</p><p style="font-size:32px;letter-spacing:8px;font-weight:800;margin:18px 0">${code}</p><p style="color:#555">It works for 10 minutes and only once.</p><p style="color:#888;font-size:12px">Didn't ask for this? Ignore this email. Your password stays as it is.</p></div>`;
+                    try {
+                        await mail(acct.email, `${code} is your Vinner password code`, html);
+                    } catch (e) {
+                        log.warn?.('[vinner] password reset email failed:', e?.message ?? e);
+                        await store.audit(identity, 'reset_mail_failed', { error: String(e?.message ?? e).slice(0, 120) });
+                    }
+                }
+                return same200;
+            }
+            if (path === '/api/auth/reset/confirm' && method === 'POST') {
+                const bad = json(400, { error: 'That code is not right or has expired. Ask for a new one.' });
+                const u = String(body?.username ?? '').trim().toLowerCase().slice(0, 120);
+                const code = String(body?.code ?? '').replace(/\s/g, '');
+                const pw = String(body?.newPassword ?? '');
+                const gk = `rc|${ip}`;
+                const wait = guard.blocked(gk);
+                if (wait) return json(429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` });
+                if (pw.length < 8 || pw.length > 128) return json(400, { error: 'Use a new password of 8 to 128 characters.' });
+                const acct = u ? await findAccount(u) : null;
+                if (!acct) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                const key = `reset_${sha(acct.identity)}`;
+                let rec = null;
+                try {
+                    rec = JSON.parse((await store.getMeta(key)) || 'null');
+                } catch {
+                    rec = null;
+                }
+                if (!rec || !rec.hash || now() > rec.exp || rec.tries >= 5) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                if (sha(`${await getSecret()}:${acct.identity}:${code}`) !== rec.hash) {
+                    await store.setMeta(key, JSON.stringify({ ...rec, tries: rec.tries + 1 }));
+                    guard.fail(gk);
+                    return bad;
+                }
+                await store.setMeta(key, JSON.stringify({ sent: rec.sent ?? [], used: now() })); // single use
+                await setPassword(acct, pw);
+                await store.audit(acct.identity, 'password_reset', { role: acct.kind });
+                return json(200, { ok: true, message: 'Password changed. Sign in with your new password.' });
             }
 
             // Google sends Navin's browser back here (no sign-in header): the signed state proves it's our request
@@ -854,7 +987,7 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
             }
             if (path === '/api/roles' && method === 'GET') {
                 if (!staff(who)) return json(403, { error: 'Only the admins can see this.' });
-                return json(200, { ...(await roles()), techUsername: tech.username, techDefaultPassword: !env.HYBRIX_TECH_PASSWORD && !env.VITE_TECH_PASSWORD });
+                return json(200, { ...(await roles()), techUsername: tech.username, techDefaultPassword: !env.HYBRIX_TECH_PASSWORD && !env.VITE_TECH_PASSWORD && !(await credentials()).tech });
             }
             if (path === '/api/roles' && method === 'POST') {
                 if (!staff(who)) return json(403, { error: 'Only the admins can change their titles.' });
@@ -942,6 +1075,54 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
             if (path === '/api/push/test' && method === 'POST') {
                 const r = await push.send(userOf(who), { type: 'test', title: 'Call alerts are on', body: 'You will get a ring here when your session starts.', tag: 'hybrix-test', url: '/' });
                 return json(200, r);
+            }
+
+            // Change your own password (any role). The device that changed it stays signed in; every other session ends.
+            if (path === '/api/auth/password' && method === 'POST') {
+                const me = userOf(who);
+                const gk = `pw|${me}`;
+                const wait = guard.blocked(gk);
+                if (wait) return json(429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` });
+                const oldPw = String(body?.oldPassword ?? '');
+                const pw = String(body?.newPassword ?? '');
+                const acct = who.kind === 'client' ? { identity: me, kind: 'client', clientId: who.clientId } : { identity: who.tech ? 'tech' : 'admin', kind: who.tech ? 'tech' : 'admin' };
+                let source;
+                if (acct.kind === 'client') {
+                    const l = (await store.get('clients', acct.clientId))?.data?.login;
+                    source = { override: l && l.hash ? { salt: l.salt, hash: l.hash } : { salt: '', hash: '-' } };
+                } else {
+                    source = { override: (await credentials())[acct.kind], envPassword: (acct.kind === 'tech' ? tech : admin).password };
+                }
+                if (!oldPw || !verifySecret(oldPw, source)) {
+                    guard.fail(gk);
+                    return json(400, { error: 'Your current password is not right.' });
+                }
+                if (pw.length < 8 || pw.length > 128) return json(400, { error: 'Use a new password of 8 to 128 characters.' });
+                if (pw === oldPw) return json(400, { error: 'Pick a password different from the current one.' });
+                guard.clear(gk);
+                const session = await setPassword(acct, pw);
+                await store.audit(actor(who), 'password_changed', { role: acct.kind });
+                return json(200, { ok: true, ...(await sessionOut(session)) });
+            }
+            // Staff reset: Amit may reset clients and Navin; Navin may reset clients. A new password is made if none is given.
+            if (path === '/api/auth/reset/manual' && method === 'POST') {
+                if (!staff(who)) return json(403, { error: 'Only the admins can reset passwords.' });
+                const target = String(body?.target ?? '');
+                if (target === 'tech') return json(403, { error: "Nobody can reset the technical admin's password from the app. Use the recovery command on the server." });
+                if (target !== 'admin' && !/^client:.+/.test(target)) return json(400, { error: 'Pick who to reset.' });
+                if (target === 'admin' && !who.tech) return json(403, { error: 'Only the technical admin can reset the coach password.' });
+                const given = body?.newPassword == null || body.newPassword === '' ? '' : String(body.newPassword);
+                if (given && (given.length < 8 || given.length > 128)) return json(400, { error: 'Use a new password of 8 to 128 characters.' });
+                const pw = given || wordPassword();
+                if (target === 'admin') await setPassword({ identity: 'admin', kind: 'admin' }, pw);
+                else {
+                    const cid = target.slice(7);
+                    const c = (await store.get('clients', cid))?.data;
+                    if (!c || c.deleted || !c.login) return json(404, { error: 'That client has no login yet.' });
+                    await setPassword({ identity: target, kind: 'client', clientId: cid }, pw, { mustChange: true });
+                }
+                await store.audit(actor(who), 'password_reset_manual', { by: actor(who), target });
+                return json(200, { ok: true, password: pw, ...(target === 'admin' ? {} : { mustChange: true }) });
             }
 
             if (path === '/api/auth/me' && method === 'GET') return json(200, { ...(await sessionOut(who.p)), empty: (await store.count()) === 0 });

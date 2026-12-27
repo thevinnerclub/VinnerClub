@@ -2,12 +2,13 @@
 import { ShareLogin } from './ShareLogin';
 import { useState } from 'react';
 import { generatePassword, makeLogin, SESSION_DAYS, usernameError, usernameFor, type ClientLogin } from '../auth';
+import { ApiError, request } from '../cloud/api';
 import type { Client } from '../data';
 import { useStore } from '../store';
 import { fmtDate, Icon, Modal } from '../ui';
 
 export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose: () => void }) => {
-    const { state, update, notify } = useStore();
+    const { state, update, notify, dataMode } = useStore();
     const existing = client.login;
     const first = client.name.split(' ')[0];
     const [username, setUsername] = useState(existing?.username ?? usernameFor(client.name, state, client.id));
@@ -36,6 +37,19 @@ export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose:
         );
         if (password) setDone({ username: u, password });
         else onClose();
+    };
+
+    /** Cloud: the server makes a new one-time password (the client is asked to change it) and signs them out everywhere. */
+    const resetOnServer = async () => {
+        if (!window.confirm(`Reset ${first}'s password? A new one is made and ${first} is signed out on every device.`)) return;
+        setErr('');
+        try {
+            const r = await request<{ password: string }>('/api/auth/reset/manual', { method: 'POST', body: { target: `client:${client.id}` } });
+            notify(`New password made for ${client.name}.`);
+            setDone({ username: existing?.username ?? username, password: r.password });
+        } catch (e) {
+            setErr(e instanceof ApiError ? e.message : 'Could not reset the password.');
+        }
     };
 
     const remove = () => {
@@ -69,6 +83,11 @@ export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose:
                     {existing && (
                         <button className="btn ghost danger" style={{ marginRight: 'auto' }} onClick={remove}>
                             <Icon name="trash" size={14} /> Remove login
+                        </button>
+                    )}
+                    {existing && dataMode === 'cloud' && (
+                        <button className="btn" onClick={resetOnServer} title="Make a new one-time password">
+                            <Icon name="repeat" size={14} /> Reset password
                         </button>
                     )}
                     {existing && (

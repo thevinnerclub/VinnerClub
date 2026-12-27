@@ -1,17 +1,34 @@
 // Settings > Team: the three roles and what each can do. Each admin edits only their own name and title.
 import { useEffect, useState } from 'react';
+import { ApiError, request } from '../cloud/api';
 import { useRoles, type Roles } from '../roles';
+import { ChangePassword } from './ChangePassword';
 import { useStore } from '../store';
 import { Avatar, Icon } from '../ui';
 
 export const TeamRoles = () => {
-    const { state, auth, notify } = useStore();
+    const { state, auth, notify, dataMode } = useStore();
     const isCoach = auth?.kind === 'admin';
     const isTech = auth?.kind === 'tech';
     const { roles, loaded, error, save } = useRoles();
     const [draft, setDraft] = useState<Roles>(roles);
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
+    const [changingPw, setChangingPw] = useState(false);
+    const [newCoachPw, setNewCoachPw] = useState('');
+    const resetCoach = async () => {
+        if (!window.confirm(`Reset ${state.trainer.name.split(' ')[0]}'s password? A new one is made and ${state.trainer.name.split(' ')[0]} is signed out everywhere.`)) return;
+        setBusy(true);
+        setErr('');
+        try {
+            const r = await request<{ password: string }>('/api/auth/reset/manual', { method: 'POST', body: { target: 'admin' } });
+            setNewCoachPw(r.password);
+        } catch (e) {
+            setErr(e instanceof ApiError ? e.message : 'Could not reset the password.');
+        } finally {
+            setBusy(false);
+        }
+    };
     useEffect(() => setDraft(roles), [roles]);
     const dirty = JSON.stringify([draft.coach, draft.tech]) !== JSON.stringify([roles.coach, roles.tech]);
     const withLogin = state.clients.filter((c) => c.login).length;
@@ -72,6 +89,30 @@ export const TeamRoles = () => {
                     <p className="sysbad" style={{ marginTop: 10 }}>{roles.tech.name}'s password is still the default. Set HYBRIX_TECH_PASSWORD on the server.</p>
                 )}
             </section>
+
+            {(isCoach || isTech) && dataMode === 'cloud' && (
+                <section className="section setsec">
+                    <h2>Password</h2>
+                    <p className="muted setsub">Change your own password. It signs you out on your other devices.</p>
+                    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                        <button className="btn" onClick={() => setChangingPw(true)}>
+                            <Icon name="lock" size={15} /> Change password
+                        </button>
+                        {isTech && (
+                            <button className="btn" disabled={busy} onClick={resetCoach}>
+                                <Icon name="repeat" size={15} /> Reset {state.trainer.name.split(' ')[0]}'s password
+                            </button>
+                        )}
+                    </div>
+                    {newCoachPw && (
+                        <p style={{ marginTop: 10 }}>
+                            New password for {state.trainer.name.split(' ')[0]} (shown once): <b className="num">{newCoachPw}</b>
+                        </p>
+                    )}
+                    {err && <p style={{ color: 'var(--bad)' }}>{err}</p>}
+                </section>
+            )}
+            {changingPw && <ChangePassword onClose={() => setChangingPw(false)} />}
 
             {(isCoach || isTech) && (
                 <section className="section setsec">
