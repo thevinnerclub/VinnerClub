@@ -1,0 +1,107 @@
+// Sign-in for the API: the admin from server environment variables, clients by the salted password hash Navin
+// creates for them (the same scheme the app uses). Sessions are signed tokens that last 30 days and are
+// renewed on use; changing a password (or the admin password) ends every session made with the old one.
+import crypto from 'node:crypto';
+
+export const SESSION_DAYS = 30;
+const DAY = 864e5;
+const ROUNDS = 1000;
+
+const sha256 = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
+export const hashPassword = (salt, password) => {
+    let v = `${salt}:${password}`;
+    for (let i = 0; i < ROUNDS; i++) v = sha256(`${salt}:${v}`);
+    return v;
+};
+const same = (a, b) => {
+    const x = Buffer.from(String(a));
+    const y = Buffer.from(String(b));
+    return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+
+export const adminFrom = (env) => ({
+    username: String(env.HYBRIX_ADMIN_USERNAME || env.VITE_ADMIN_USERNAME || 'navin').trim().toLowerCase(),
+    password: String(env.HYBRIX_ADMIN_PASSWORD || env.VITE_ADMIN_PASSWORD || 'Vinner@2026'),
+});
+/** Amit: the technical admin, the highest admin level (roles and every technical page). */
+export const techFrom = (env) => ({
+    username: String(env.HYBRIX_TECH_USERNAME || env.VITE_TECH_USERNAME || 'amit').trim().toLowerCase(),
+    password: String(env.HYBRIX_TECH_PASSWORD || env.VITE_TECH_PASSWORD || 'Amit@2026'),
+});
+export const techVer = (tech) => sha256(`tech:${tech.username}:${tech.password}`).slice(0, 20);
+export const adminVer = (admin) => sha256(`admin:${admin.username}:${admin.password}`).slice(0, 20);
+export const clientVer = (login) => `${login.version}:${String(login.hash).slice(0, 16)}`;
+
+const b64 = (s) => Buffer.from(s).toString('base64url');
+const unb64 = (s) => Buffer.from(s, 'base64url').toString('utf8');
+export const signToken = (secret, payload) => {
+    const body = b64(JSON.stringify(payload));
+    const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+    return `${body}.${sig}`;
+};
+export const readToken = (secret, token) => {
+    if (typeof token !== 'string' || token.length > 2000) return null;
+    const [body, sig] = token.split('.');
+    if (!body || !sig) return null;
+    const want = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+    if (!same(sig, want)) return null;
+    try {
+        const p = JSON.parse(unb64(body));
+        return p && typeof p.exp === 'number' && p.exp > Date.now() ? p : null;
+    } catch {
+        return null;
+    }
+};
+export const newSession = (kind, ver, clientId) => {
+    const now = Date.now();
+    return { k: kind, c: clientId, v: ver, iat: now, exp: now + SESSION_DAYS * DAY };
+};
+
+const digits = (s) => String(s ?? '').replace(/\D/g, '');
+
+/** Find who is signing in. Returns { session } or { error }. */
+export const checkLogin = ({ admin, tech, trainer, clients }, username, password) => {
+    const u = String(username ?? '').trim().toLowerCase();
+    const pw = String(password ?? '');
+    const wrong = { error: 'Wrong username or password.' };
+    if (!u || !pw) return wrong;
+    if (tech && u === tech.username && u !== admin.username) return same(pw, tech.password) ? { session: newSession('tech', techVer(tech)) } : wrong;
+    if (u === admin.username || (trainer?.email && u === String(trainer.email).trim().toLowerCase())) {
+        return same(pw, admin.password) ? { session: newSession('admin', adminVer(admin)) } : wrong;
+    }
+    const d = digits(u);
+    const c = clients.find(
+        (x) => x.login?.username === u || (x.email && String(x.email).trim().toLowerCase() === u) || (d.length >= 10 && digits(x.phone).slice(-10) === d.slice(-10)),
+    );
+    if (!c) return wrong;
+    if (!c.login || !c.login.hash) return { error: `There's no login for this account yet. Ask ${trainer?.name || 'your coach'} to create one.` };
+    if (!same(hashPassword(c.login.salt, pw), c.login.hash)) return wrong;
+    return { session: newSession('client', clientVer(c.login), c.id) };
+};
+
+/** Simple brute-force guard: a key may fail 8 times in 10 minutes. */
+export const limiter = (max = 8, windowMs = 10 * 60000) => {
+    const hits = new Map();
+    return {
+        blocked(key) {
+            const h = hits.get(key);
+            if (!h) return 0;
+            if (Date.now() - h.at > windowMs) {
+                hits.delete(key);
+                return 0;
+            }
+            return h.n >= max ? Math.ceil((h.at + windowMs - Date.now()) / 1000) : 0;
+        },
+        fail(key) {
+            const h = hits.get(key);
+            if (!h || Date.now() - h.at > windowMs) hits.set(key, { n: 1, at: Date.now() });
+            else h.n += 1;
+            if (hits.size > 5000) hits.clear();
+        },
+        clear(key) {
+            hits.delete(key);
+        },
+    };
+};
+
+export const randomSecret = () => crypto.randomBytes(32).toString('hex');

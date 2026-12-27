@@ -1,0 +1,43 @@
+// Database helper.
+//   npm run db:setup    create the tables (also done automatically when the server starts)
+//   npm run db:check    connect and show what is stored
+//   npm run db:backup   save everything to backups/hybrix-<date>.json (same format as the app's import)
+// Reads DATABASE_URL from .env.local / .env. Without it, uses the local file data/hybrix-db.json.
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadEnvFiles } from '../server/env.js';
+import { COLLECTIONS, SETTINGS } from '../server/records.js';
+import { openStore } from '../server/store.js';
+
+loadEnvFiles();
+const cmd = process.argv[2] ?? 'check';
+const where = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'data/hybrix-db.json (no DATABASE_URL set)';
+console.log(`Database: ${where}`);
+const store = await openStore(process.env);
+try {
+    if (cmd === 'setup') console.log('Tables are ready: hx_records, hx_meta, hx_audit.');
+    const all = await store.all();
+    const byKind = {};
+    for (const r of all) byKind[r.kind] = (byKind[r.kind] ?? 0) + 1;
+    console.log(`Records: ${all.length}  revision: ${await store.rev()}`);
+    for (const [k, n] of Object.entries(byKind)) console.log(`  ${k.padEnd(10)} ${n}`);
+    if (!all.length) console.log('Empty. Sign in to the app as the admin to choose what to start with.');
+    if (cmd === 'backup') {
+        const state = Object.fromEntries(COLLECTIONS.map((k) => [k, []]));
+        for (const r of all) {
+            if (r.kind === 'settings') {
+                if (r.id === 'version') state.version = r.data?.value;
+                else if (SETTINGS.includes(r.id)) state[r.id] = r.data;
+            } else state[r.kind]?.push(r.data);
+        }
+        fs.mkdirSync('backups', { recursive: true });
+        const file = path.join('backups', `hybrix-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`);
+        fs.writeFileSync(file, JSON.stringify({ exportedAt: new Date().toISOString(), state }, null, 1));
+        console.log(`Backup saved to ${file}`);
+    }
+} catch (e) {
+    console.error('Failed:', e.message);
+    process.exitCode = 1;
+} finally {
+    await store.close();
+}

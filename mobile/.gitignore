@@ -1,0 +1,10 @@
+node_modules/
+android/
+ios/
+out/
+capacitor.config.json
+www/index.html
+*.keystore
+*.keystore.b64
+*.p12
+*.mobileprovision

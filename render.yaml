@@ -1,0 +1,33 @@
+# Render Blueprint: one web service for the app, API and call server. See DEPLOY.md.
+services:
+  - type: web
+    name: vinner
+    runtime: node
+    plan: starter # 'free' sleeps after 15 minutes without visitors
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: VITE_DATA_MODE
+        value: cloud
+      - key: HYBRIX_ADMIN_USERNAME
+        value: navin
+      - key: HYBRIX_ADMIN_PASSWORD
+        sync: false
+      - key: HYBRIX_TECH_USERNAME
+        value: amit
+      - key: HYBRIX_TECH_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: HYBRIX_TOKEN_SECRET
+        generateValue: true
+      - key: HYBRIX_VAPID_SUBJECT
+        value: mailto:navin@vinner.club
+      - key: HYBRIX_CLOUDFLARE_TURN_KEY_ID
+        sync: false
+      - key: HYBRIX_CLOUDFLARE_TURN_KEY_SECRET
+        sync: false

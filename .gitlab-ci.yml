@@ -1,0 +1,57 @@
+# Builds the Vinner phone apps when the technical admin presses "Build" in Vinner (Settings → Apps).
+# Runs only for pipelines Vinner starts (they carry HYBRIX_APP_BUILD_ID); normal pushes are not affected.
+# Signing details are CI/CD variables (Settings → CI/CD → Variables, masked), see mobile/README.md.
+# iPhone builds need a macOS runner: on GitLab.com that means the Premium or Ultimate plan.
+workflow:
+  rules:
+    - if: $HYBRIX_APP_BUILD_ID
+
+stages:
+  - build
+
+hybrix-android:
+  stage: build
+  image: eclipse-temurin:21-jdk
+  timeout: 45m
+  rules:
+    - if: $HYBRIX_APP_PLATFORMS =~ /android/
+  variables:
+    ANDROID_HOME: /opt/android-sdk
+    ANDROID_SDK_ROOT: /opt/android-sdk
+  cache:
+    key: hybrix-android
+    paths:
+      - mobile/node_modules/
+  script:
+    - bash mobile/scripts/ci-linux-setup.sh
+    - export PATH="/opt/node/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+    - cd mobile
+    - npm install --no-audit --no-fund
+    - node scripts/prepare.mjs android
+    - bash scripts/build-android.sh
+  artifacts:
+    name: hybrix-android
+    paths:
+      - mobile/out/*.apk
+      - mobile/out/*.aab
+    expire_in: 90 days
+
+hybrix-ios:
+  stage: build
+  image: macos-15-xcode-16
+  tags:
+    - saas-macos-medium-m1
+  timeout: 60m
+  rules:
+    - if: $HYBRIX_APP_PLATFORMS =~ /ios/
+  script:
+    - cd mobile
+    - npm install --no-audit --no-fund
+    - node scripts/prepare.mjs ios
+    - bash scripts/build-ios.sh
+  artifacts:
+    name: hybrix-ios
+    paths:
+      - mobile/out/*.ipa
+      - mobile/out/*-simulator.zip
+    expire_in: 90 days

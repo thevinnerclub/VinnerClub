@@ -1,0 +1,11 @@
+# Run on the TURN server:  docker compose up -d   (logs: docker compose logs -f)
+services:
+  coturn:
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    # Host networking: TURN needs the real public IP and a large UDP port range
+    network_mode: host
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - ./certs:/etc/coturn/certs:ro
+    command: ["-c", "/etc/coturn/turnserver.conf"]
