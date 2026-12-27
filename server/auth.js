@@ -28,6 +28,14 @@ export const techFrom = (env) => ({
     username: String(env.HYBRIX_TECH_USERNAME || env.VITE_TECH_USERNAME || 'amit').trim().toLowerCase(),
     password: String(env.HYBRIX_TECH_PASSWORD || env.VITE_TECH_PASSWORD || 'Amit@2026'),
 });
+/** Production (Vercel production, or NODE_ENV=production) must not run with the published default passwords. */
+export const isProduction = (env) => env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production';
+export const defaultPasswordsInUse = (env) => {
+    const out = [];
+    if (adminFrom(env).password === 'Vinner@2026') out.push('HYBRIX_ADMIN_PASSWORD');
+    if (techFrom(env).password === 'Amit@2026') out.push('HYBRIX_TECH_PASSWORD');
+    return out;
+};
 export const techVer = (tech) => sha256(`tech:${tech.username}:${tech.password}`).slice(0, 20);
 export const adminVer = (admin) => sha256(`admin:${admin.username}:${admin.password}`).slice(0, 20);
 export const clientVer = (login) => `${login.version}:${String(login.hash).slice(0, 16)}`;

@@ -70,12 +70,12 @@ const PUBLIC_SETTINGS = ['trainer', 'progression', 'theme', 'reports', 'clientLo
 const publicPlans = (p) =>
     p && Array.isArray(p.list)
         ? {
-              joinOn: !!p.joinOn,
-              intro: String(p.intro ?? '').slice(0, 400),
-              payNote: String(p.payNote ?? '').slice(0, 400),
-              list: p.list.filter((x) => x && x.visible).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-              ...(p.custom ? { custom: p.custom } : {}),
-          }
+            joinOn: !!p.joinOn,
+            intro: String(p.intro ?? '').slice(0, 400),
+            payNote: String(p.payNote ?? '').slice(0, 400),
+            list: p.list.filter((x) => x && x.visible).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+            ...(p.custom ? { custom: p.custom } : {}),
+        }
         : null;
 const joinGuard = new Map();
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
@@ -129,7 +129,7 @@ export function createApi({ store, env = {}, log = console, pushLib }) {
     const reminders = createReminders({ store, push, env, log });
     const userOf = (who) => (who.tech ? 'tech' : who.kind === 'admin' ? 'admin' : `client:${who.clientId}`);
     const guard = limiter();
-    let secret = env.HYBRIX_SECRET || null;
+    let secret = env.HYBRIX_TOKEN_SECRET || env.HYBRIX_SECRET || null;
     const getSecret = async () => {
         if (secret) return secret;
         secret = await store.getMeta('token_secret');

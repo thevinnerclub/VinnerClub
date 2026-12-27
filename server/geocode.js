@@ -27,7 +27,7 @@ export async function geocode(q, env = {}, fetchImpl = globalThis.fetch, city = 
     const near = city || env.HYBRIX_GEO_CITY || '';
     const key = `${q.toLowerCase()}|${String(near).toLowerCase()}`;
     if (cache.has(key)) return cache.get(key);
-    const contact = String(env.HYBRIX_GEO_CONTACT || env.HYBRIX_VAPID_SUBJECT || 'navin@vinner.club').replace(/^mailto:/, '');
+    const contact = String(env.HYBRIX_GEO_CONTACT || env.HYBRIX_VAPID_SUBJECT || env.OFFICIAL_EMAIL || 'navin@vinner.club').replace(/^mailto:/, '');
     const country = env.HYBRIX_GEO_COUNTRY === undefined ? 'in' : String(env.HYBRIX_GEO_COUNTRY);
     const run = chain.then(async () => {
         for (const t of geoTries(q)) {
@@ -69,7 +69,7 @@ export const formatPlace = (a = {}) => {
 export async function reverseGeocode(lat, lng, env = {}, fetchImpl = globalThis.fetch) {
     const key = `r:${lat.toFixed(5)},${lng.toFixed(5)}`;
     if (cache.has(key)) return cache.get(key);
-    const contact = String(env.HYBRIX_GEO_CONTACT || env.HYBRIX_VAPID_SUBJECT || 'navin@vinner.club').replace(/^mailto:/, '');
+    const contact = String(env.HYBRIX_GEO_CONTACT || env.HYBRIX_VAPID_SUBJECT || env.OFFICIAL_EMAIL || 'navin@vinner.club').replace(/^mailto:/, '');
     const run = chain.then(async () => {
         const wait = last + 1100 - Date.now();
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));

@@ -49,7 +49,7 @@ export function createPush({ store, env = {}, log = console, lib }) {
                 await store.setMeta('vapid_private', priv);
             }
         }
-        wp.setVapidDetails(env.HYBRIX_VAPID_SUBJECT || 'mailto:admin@vinner.club', pub, priv);
+        wp.setVapidDetails(env.HYBRIX_VAPID_SUBJECT || (env.OFFICIAL_EMAIL ? 'mailto:' + env.OFFICIAL_EMAIL : 'mailto:admin@vinner.club'), pub, priv);
         return { wp, pub };
     };
     const get = () =>

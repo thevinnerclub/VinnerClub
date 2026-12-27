@@ -154,13 +154,14 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     });
     const [db, setDb] = useState<Health['db']>();
     useEffect(() => {
-        if (mode === 'local') return;
+        if (DATA_MODE === 'local') return;
         let on = true;
         void checkHealth(mode === 'checking' ? 1500 : 8000).then((h) => {
             if (!on) return;
             rememberApi(!!h);
             if (h) setDb(h.db);
-            setMode((m) => (m === 'checking' ? (h ? 'cloud' : 'local') : m));
+            // A browser that fell back to its own storage earlier moves to the API once it answers
+            setMode((m) => (m === 'checking' ? (h ? 'cloud' : 'local') : m === 'local' && h ? 'cloud' : m));
         });
         return () => {
             on = false;
@@ -168,7 +169,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     }, []);
     if (mode === 'checking') return <BootScreen message="Connecting to Vinner" />;
     return (
-        <StoreCore cloud={mode === 'cloud'} db={db}>
+        <StoreCore key={mode} cloud={mode === 'cloud'} db={db}>
             {children}
         </StoreCore>
     );
@@ -227,6 +228,21 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
         }, 400);
         return () => window.clearTimeout(t);
     }, [state, persisted]);
+    // Save right away when the store unmounts (e.g. moving from this browser's storage to the API),
+    // so an edit still inside the 400 ms wait above is not lost
+    const unsaved = useRef<AppState | null>(null);
+    unsaved.current = persisted && !cloud ? state : null;
+    useEffect(
+        () => () => {
+            if (!unsaved.current) return;
+            try {
+                window.localStorage.setItem(KEY, JSON.stringify(unsaved.current));
+            } catch {
+                // nothing more to do while unmounting
+            }
+        },
+        [],
+    );
 
     // Keep tabs of the same browser in sync (handy for testing trainer and client side by side)
     useEffect(() => {
@@ -464,18 +480,18 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
             ? 'Saved in this browser'
             : 'Changes kept for this visit'
         : !sync || sync.status === 'loading'
-          ? 'Connecting to the database'
-          : sync.status === 'saving'
-            ? 'Saving'
-            : sync.status === 'offline'
-              ? 'Offline, changes will sync'
-              : sync.status === 'error'
-                ? 'Sync problem, retrying'
-                : db === 'neon'
-                  ? 'Synced to Neon'
-                  : db === 'file'
-                    ? 'Saved on the server'
-                    : 'Synced to the database';
+            ? 'Connecting to the database'
+            : sync.status === 'saving'
+                ? 'Saving'
+                : sync.status === 'offline'
+                    ? 'Offline, changes will sync'
+                    : sync.status === 'error'
+                        ? 'Sync problem, retrying'
+                        : db === 'neon'
+                            ? 'Synced to Neon'
+                            : db === 'file'
+                                ? 'Saved on the server'
+                                : 'Synced to the database';
 
     const value: Store = {
         state,

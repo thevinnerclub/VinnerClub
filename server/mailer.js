@@ -280,8 +280,8 @@ export function createMailer({ store, gcal, env = {}, log = console, now = () =>
         },
         /** Send a sample of each kind to Navin's own Gmail. */
         async test() {
-            const acc = await gcal.account?.();
-            if (!acc?.email) throw new Error('Connect Google first.');
+            const acc = gcal.smtp?.configured ? { email: gcal.smtp.from } : await gcal.account?.();
+            if (!acc?.email) throw new Error('Set up email (SMTP) or connect Google first.');
             const d = await load();
             const me = { id: 'me', name: d.trainer.name, email: acc.email, emailVerified: { email: acc.email.toLowerCase() }, emailPrefs: {} };
             const start = new Date(now() + 864e5).toISOString();

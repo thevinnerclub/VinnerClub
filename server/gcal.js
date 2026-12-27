@@ -9,6 +9,7 @@
 //
 // Stored in hx_meta (server only): gcal_account (refresh token, encrypted), gcal_options, gcal_map (session or
 // class -> Google event id and a hash of what was sent), gcal_status (last sync, last error).
+import { createSmtp } from './smtp.js';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 
 const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/gmail.send'];
@@ -35,10 +36,10 @@ export const attendeesFor = (sessions, clientsById, opts) =>
     !opts.inviteClients
         ? []
         : sessions
-              .map((s) => clientsById.get(s.clientId))
-              .filter((c) => c && okEmail(c.email) && emailVerified(c) && c.emailPrefs?.calendar !== false)
-              .map((c) => ({ email: c.email.trim().toLowerCase(), displayName: c.name }))
-              .filter((a, i, l) => l.findIndex((b) => b.email === a.email) === i);
+            .map((s) => clientsById.get(s.clientId))
+            .filter((c) => c && okEmail(c.email) && emailVerified(c) && c.emailPrefs?.calendar !== false)
+            .map((c) => ({ email: c.email.trim().toLowerCase(), displayName: c.name }))
+            .filter((a, i, l) => l.findIndex((b) => b.email === a.email) === i);
 
 /** The Google Calendar event for a booked session or class. Pure, so it can be tested. */
 export const buildEvent = ({ key, sessions, clientsById, templatesById, trainer, appUrl, tz, opts }) => {
@@ -104,6 +105,7 @@ export const buildEvent = ({ key, sessions, clientsById, templatesById, trainer,
 };
 
 export function createGcal({ store, env = {}, log = console, fetchImpl = globalThis.fetch, now = () => Date.now(), getSecret }) {
+    const smtp = createSmtp(env, log);
     const clientId = env.HYBRIX_GOOGLE_CLIENT_ID || '';
     const clientSecret = env.HYBRIX_GOOGLE_CLIENT_SECRET || '';
     const tz = env.HYBRIX_TIMEZONE || 'Asia/Kolkata';
@@ -349,13 +351,19 @@ export function createGcal({ store, env = {}, log = console, fetchImpl = globalT
             await store.audit('admin', 'gcal_connected', { email });
             return { ok: true, email };
         },
-        /** Can Vinner send email from Navin's Gmail (verification codes)? */
+        smtp,
+        /** Can Vinner send email (SMTP, else Navin's Gmail) (verification codes)? */
         async canMail() {
+            if (smtp.configured) return true;
             const acc = await account();
             return !!acc?.refresh && String(acc.scope ?? '').includes('gmail.send');
         },
         /** Send one HTML email from Navin's Gmail. */
         async sendMail(to, subject, html, attachments) {
+            if (smtp.configured) {
+                await smtp.send(to, subject, html, attachments);
+                return true;
+            }
             if (!(await this.canMail())) throw Object.assign(new Error('Email sending is not set up.'), { code: 'no_mail' });
             const t = await token();
             const wrap = (b) => b.toString('base64').replace(/.{76}/g, '$&\r\n');

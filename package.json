@@ -12,12 +12,14 @@
     "typecheck": "tsc --noEmit",
     "test:signal": "node scripts/signal-smoke.mjs",
     "db:setup": "node scripts/db.mjs setup",
+    "db:seed": "node scripts/seed.mjs",
     "db:check": "node scripts/db.mjs check",
     "db:backup": "node scripts/db.mjs backup",
     "test:api": "node scripts/api-smoke.mjs",
     "dev:tunnel": "npx --yes cloudflared tunnel --url http://localhost:5173"
   },
   "dependencies": {
+    "nodemailer": "^11.4.1",
     "pg": "^8.13.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

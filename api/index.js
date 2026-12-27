@@ -1,6 +1,7 @@
 // Vercel serverless function: the whole Vinner API. vercel.json sends /api/* here as ?__path=*.
 // Needs DATABASE_URL (Neon) and HYBRIX_ADMIN_PASSWORD / HYBRIX_TOKEN_SECRET in the Vercel project settings.
 import { backend } from '../server/backend.js';
+import { defaultPasswordsInUse, isProduction } from '../server/auth.js';
 
 let api = null;
 
@@ -16,6 +17,13 @@ export default async function handler(req, res) {
         res.statusCode = 503;
         res.setHeader('content-type', 'application/json');
         res.end(JSON.stringify({ error: 'DATABASE_URL is not set in the Vercel project.' }));
+        return;
+    }
+    const defaults = isProduction(process.env) ? defaultPasswordsInUse(process.env) : [];
+    if (defaults.length) {
+        res.statusCode = 503;
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ error: `Set ${defaults.join(' and ')} in the Vercel project: production does not run with the default passwords.` }));
         return;
     }
     api ??= backend(process.env);

@@ -8,8 +8,14 @@ import zlib from 'node:zlib';
 import { attachSignaling } from './signaling.js';
 import { backend } from './backend.js';
 import { loadEnvFiles } from './env.js';
+import { defaultPasswordsInUse, isProduction } from './auth.js';
 
 loadEnvFiles();
+const defaults = isProduction(process.env) ? defaultPasswordsInUse(process.env) : [];
+if (defaults.length) {
+    console.error(`Set ${defaults.join(' and ')}: production does not start with the default passwords.`);
+    process.exit(1);
+}
 const api = backend(process.env);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -58,8 +64,8 @@ const cacheFor = (rel, ext) =>
     ext === '.html' || ext === '.webmanifest' || rel === '/sw.js'
         ? 'no-cache'
         : rel.startsWith('/assets/')
-          ? 'public, max-age=31536000, immutable'
-          : 'public, max-age=604800, stale-while-revalidate=2592000';
+            ? 'public, max-age=31536000, immutable'
+            : 'public, max-age=604800, stale-while-revalidate=2592000';
 
 const server = http.createServer((req, res) => {
     if (req.url?.startsWith('/api/')) {
