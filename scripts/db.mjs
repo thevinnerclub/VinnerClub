@@ -16,7 +16,7 @@ const where = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostn
 console.log(`Database: ${where}`);
 const store = await openStore(process.env);
 try {
-    if (cmd === 'setup') console.log('Tables are ready: hx_records, hx_meta, hx_audit.');
+    if (cmd === 'setup') console.log('Tables and indexes are ready: hx_records, hx_meta, hx_audit and the call tables.');
     if (cmd === 'reset-password') {
         const who = process.argv[3];
         if (who !== 'admin' && who !== 'tech') throw new Error('Usage: npm run db:reset-password -- <admin|tech>');
@@ -30,6 +30,19 @@ try {
     console.log(`Records: ${all.length}  revision: ${await store.rev()}`);
     for (const [k, n] of Object.entries(byKind)) console.log(`  ${k.padEnd(10)} ${n}`);
     if (!all.length) console.log('Empty. Sign in to the app as the admin to choose what to start with.');
+    if (cmd === 'check' && typeof store.query === 'function') {
+        const rows = async (text) => (await store.query(text)).rows;
+        console.log('Rows per table:');
+        for (const t of ['hx_records', 'hx_meta', 'hx_audit', 'hx_sig_members', 'hx_sig_peers', 'hx_sig_state', 'hx_sig_inbox', 'hx_sig_invites']) {
+            console.log(`  ${t.padEnd(16)} ${(await rows(`select count(*)::int as n from ${t}`))[0].n}`);
+        }
+        console.log('Indexes:');
+        for (const x of await rows("select indexname from pg_indexes where schemaname = current_schema() and tablename like 'hx\_%' order by tablename, indexname")) console.log(`  ${x.indexname}`);
+        console.log('Activity log rows by action (last 30 days):');
+        const acts = await rows("select action, count(*)::int as n from hx_audit where at >= now() - interval '30 days' group by action order by n desc, action");
+        if (!acts.length) console.log('  none');
+        for (const x of acts) console.log(`  ${x.action.padEnd(24)} ${x.n}`);
+    }
     if (cmd === 'backup') {
         const state = Object.fromEntries(COLLECTIONS.map((k) => [k, []]));
         for (const r of all) {

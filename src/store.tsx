@@ -340,7 +340,10 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
             setRoleRaw({ kind: 'trainer' });
             setView('sessions');
         };
-        if (cloud) void disablePush();
+        if (cloud) {
+            void disablePush();
+            if (getToken()) void request('/api/auth/logout', { method: 'POST', body: {}, timeout: 3000 }).catch(() => undefined); // best effort: only the activity log learns of it
+        }
         const eng = engineRef.current;
         if (cloud && eng && readyRef.current) void Promise.race([eng.flush(), new Promise((r) => window.setTimeout(r, 3000))]).finally(done);
         else done();

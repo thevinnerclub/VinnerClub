@@ -131,7 +131,7 @@ export function createUsage({ store, env = {}, log = console, now = () => Date.n
     };
 
     /** Add pending items and counters into month docs (in place). */
-    const apply = (docs, its, ctr) => {
+    const apply = (docs, its, ctr, ended = []) => {
         const doc = (t) => {
             const m = monthOf(t);
             if (!docs[m]) throw new Error('missing month ' + m);
@@ -177,7 +177,13 @@ export function createUsage({ store, env = {}, log = console, now = () => Date.n
             const before = call.sec ?? 0;
             call.sec = longest;
             x.sec += Math.max(0, longest - before);
-            if (it.final) (call.done ??= {})[it.role] = true;
+            if (it.final) {
+                (call.done ??= {})[it.role] = true;
+                if (!call.ended) {
+                    call.ended = true; // one call_ended event per call, whichever side finishes first
+                    ended.push({ room: call.room, sec: Math.round(call.sec ?? 0), relay: !!call.relay });
+                }
+            }
         }
         for (const d of Object.values(docs)) {
             const ids = Object.keys(d.calls);
@@ -198,8 +204,10 @@ export function createUsage({ store, env = {}, log = console, now = () => Date.n
                 const months = new Set([...its.map((i) => monthOf(i.at)), ...Object.keys(ctr).map((d) => d.slice(0, 7))]);
                 const docs = {};
                 for (const m of months) docs[m] = await readMonth(m);
-                apply(docs, its, ctr);
+                const ended = [];
+                apply(docs, its, ctr, ended);
                 for (const m of months) await store.setMeta(key(m), JSON.stringify(docs[m]));
+                for (const e of ended) await store.audit?.('system', 'call_ended', e);
             })
             .catch((e) => {
                 log.warn?.('[vinner] could not save usage:', e?.message ?? e);

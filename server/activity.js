@@ -4,8 +4,9 @@
 
 const DAY = 864e5;
 export const ACTION_GROUPS = {
-    signin: ['login', 'login_failed'],
-    changes: ['maintenance_on', 'maintenance_scheduled', 'maintenance_off', 'video_policy', 'roles', 'client_login', 'client_removed', 'client_added', 'gcal_connected', 'gcal_disconnected', 'gcal_options', 'gcal_error', 'client_calendar', 'email_verified', 'email_unverified', 'join_request', 'app_build', 'app_publish', 'app_settings'],
+    signin: ['login', 'login_failed', 'logout'],
+    changes: ['maintenance_on', 'maintenance_scheduled', 'maintenance_off', 'video_policy', 'roles', 'client_login', 'client_removed', 'client_added', 'gcal_connected', 'gcal_disconnected', 'gcal_options', 'gcal_error', 'client_calendar', 'email_verified', 'email_unverified', 'join_request', 'app_build', 'app_publish', 'app_settings', 'call_started', 'call_ended', 'email_sent', 'email_failed', 'password_changed', 'password_reset', 'password_reset_manual', 'reset_requested', 'reset_mail_failed', 'password_override_removed'],
+    errors: ['api_error'],
     data: ['import', 'replace', 'export'],
     security: ['security_alert', 'security_settings'],
 };
@@ -90,6 +91,24 @@ export const describe = (x) => {
     switch (x.action) {
         case 'login':
             return { text: 'Signed in', tone: 'info', group: 'signin' };
+        case 'logout':
+            return { text: 'Signed out', tone: 'info', group: 'signin' };
+        case 'call_started':
+            return { text: 'A video session started', tone: 'info', group: 'changes' };
+        case 'call_ended':
+            return { text: `A video call ended after ${Math.round((d.sec ?? 0) / 60)} min${d.relay ? ' (through the relay)' : ''}`, tone: 'info', group: 'changes' };
+        case 'email_sent':
+            return { text: `Sent a ${d.kind ?? ''} email`, tone: 'good', group: 'changes' };
+        case 'email_failed':
+            return { text: `Could not send a ${d.kind ?? ''} email: ${d.error ?? ''}`, tone: 'bad', group: 'changes' };
+        case 'api_error':
+            return { text: `Server error ${d.status ?? ''} on ${d.path ?? ''}`, tone: 'bad', group: 'errors' };
+        case 'password_changed':
+            return { text: 'Changed their password', tone: 'info', group: 'changes' };
+        case 'password_reset':
+            return { text: 'Reset their password with an emailed code', tone: 'info', group: 'changes' };
+        case 'password_reset_manual':
+            return { text: `Reset the password for ${d.target ?? 'someone'}`, tone: 'warn', group: 'changes' };
         case 'app_build':
             return { text: `Started a phone app build: ${(d.platforms ?? []).join(', ')} ${d.version ?? ''} (${d.build ?? ''})`, tone: 'info', group: 'changes' };
         case 'app_publish':

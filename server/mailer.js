@@ -99,6 +99,7 @@ export function createMailer({ store, gcal, env = {}, log = console, now = () =>
             await gcal.sendMail(`${client.name.replace(/[<>"]/g, '')} <${to}>`, subject, html, attachments);
         } catch (e) {
             await pushLog({ ...entry, error: String(e?.message ?? e).slice(0, 200) });
+            await store.audit('system', 'email_failed', { kind, client: client.id, error: String(e?.message ?? e).slice(0, 120) });
             log.warn?.('[vinner] email failed:', e?.message ?? e);
             return 'error';
         }
@@ -107,6 +108,7 @@ export function createMailer({ store, gcal, env = {}, log = console, now = () =>
         for (const [k, t] of Object.entries(sent)) if (t < cut) delete sent[k];
         await store.setMeta('emails_sent', JSON.stringify(sent));
         await pushLog(entry);
+        await store.audit('system', 'email_sent', { kind, to_domain: to.split('@')[1] ?? '', client: client.id });
         return 'sent';
     };
     const pushLog = async (e) => {

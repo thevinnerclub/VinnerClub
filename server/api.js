@@ -7,6 +7,8 @@
 //   POST /api/system/maintenance     admin: { on, message, startsAt, endsAt } or { off: true }
 //   GET  /api/usage?month=YYYY-MM    admin or tech: data moved by calls and the app, call quality, video budget
 //   POST /api/usage/call             signed in: { reports: [...] } call statistics measured on this device
+//   GET  /api/metrics?days=30        technical admin only: logins, active people, clients, calls, emails, errors, database
+//   POST /api/auth/logout            signed in: records the sign-out in the activity log
 //   GET  /api/video/policy           signed in: the video quality rules in force right now
 //   POST /api/video/policy           admin or tech: change the rules { mode, budgetGB, maxLevel, tileAware, hiddenLow }
 //   GET  /api/data/summary           admin or tech: records per kind, data version, database size
@@ -47,6 +49,7 @@
 // weight, their own workout logs and weigh-ins, and on their own sessions a reschedule request or a cancellation.
 import { adminFrom, adminVer, checkLogin, clientVer, limiter, newLogin, newSession, randomSecret, readToken, signToken, techFrom, techVer, verifySecret } from './auth.js';
 import { createUsage, monthOf } from './usage.js';
+import { buildMetrics, clampDays } from './metrics.js';
 import { createPerf } from './perf.js';
 import { geocode, reverseGeocode } from './geocode.js';
 import { createReminders } from './reminders.js';
@@ -125,6 +128,8 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const actor = (who) => (who.tech ? 'tech' : who.kind === 'admin' ? 'admin' : who.clientId);
     const perf = createPerf({ store, env, log });
     const perfGuard = new Map(); // ip -> { n, since }: at most 120 reports per IP in 10 minutes
+    const metricsCache = new Map(); // days -> { at, value }: the metrics page is rebuilt at most every 30 s
+    const errorAudit = new Map(); // path -> time of the last api_error row
     const signalGuard = new Map(); // ip -> { n, since }: at most 900 call messages per IP per minute
     const signal = createSignalHub({ store });
     const roles = async () => {
@@ -1003,6 +1008,15 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 return json(200, { ...next, techUsername: tech.username, techDefaultPassword: !env.HYBRIX_TECH_PASSWORD && !env.VITE_TECH_PASSWORD });
             }
 
+            if (path === '/api/metrics' && method === 'GET') {
+                if (!who.tech) return json(403, { error: 'Metrics are for the technical admin.' });
+                const days = clampDays(query.days);
+                const hit = metricsCache.get(days);
+                if (hit && now() - hit.at < 30000) return json(200, hit.value);
+                const value = await buildMetrics({ store, now, days, perf, signal });
+                metricsCache.set(days, { at: now(), value });
+                return json(200, value);
+            }
             if (path === '/api/usage' && method === 'GET') {
                 if (!staff(who)) return json(403, { error: 'Only the admins can see this.' });
                 return json(200, await usage.report(String(query.month ?? monthOf(Date.now())), turnProvider(env)));
@@ -1125,6 +1139,10 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 return json(200, { ok: true, password: pw, ...(target === 'admin' ? {} : { mustChange: true }) });
             }
 
+            if (path === '/api/auth/logout' && method === 'POST') {
+                await store.audit(actor(who), 'logout', {});
+                return json(200, { ok: true });
+            }
             if (path === '/api/auth/me' && method === 'GET') return json(200, { ...(await sessionOut(who.p)), empty: (await store.count()) === 0 });
 
             if (path === '/api/state' && method === 'GET') {
@@ -1264,7 +1282,15 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         const t = Date.now();
         const res = await inner(req);
         if (req.path !== '/api/perf/report' && req.path !== '/api/signal/poll') perf.api(req.path, res.status, Date.now() - t);
-        if (res.status >= 500 && res.status !== 503) void security.onServerError().catch(() => 0);
+        if (res.status >= 500 && res.status !== 503) {
+            void security.onServerError().catch(() => 0);
+            const p = String(req.path ?? '').slice(0, 80);
+            if (now() - (errorAudit.get(p) ?? 0) > 60000) {
+                errorAudit.set(p, now());
+                if (errorAudit.size > 500) errorAudit.clear();
+                void store.audit('system', 'api_error', { path: p, status: res.status }).catch(() => 0);
+            }
+        }
         return res;
     };
     return { handle, usage, perf, reminders, security, gcal, mailer, signal };

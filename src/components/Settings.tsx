@@ -13,6 +13,7 @@ import { ReportSettingsCard } from './SendDoc';
 import { checkIce, type IceCheck } from '../video/iceCheck';
 import { SystemPage } from './SystemPage';
 import { UsagePage } from './UsagePage';
+import { MetricsPage } from './MetricsPage';
 import { VideoQuality } from './VideoQuality';
 import { DataPage } from './DataPage';
 import { TeamRoles } from './TeamRoles';
@@ -351,7 +352,7 @@ const GeneralSettings = ({ part }: { part: GeneralPart }) => {
 };
 
 // ---- Tabs, in two groups: coaching (Navin) and technical (Amit; Navin can open them too). ----
-export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'connect' | 'team' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps';
+export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'connect' | 'team' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps' | 'metrics';
 const TAB_KEY = 'hybrix-settings-tab';
 interface TabDef {
     id: SettingsTab;
@@ -372,6 +373,7 @@ const TABS: TabDef[] = [
     { id: 'system', label: 'System', icon: 'grid', group: 'tech', sub: 'Server, database, maintenance mode, activity log and security.' },
     { id: 'performance', label: 'Performance', icon: 'trendup', group: 'tech', sub: 'How fast Vinner loads for people.' },
     { id: 'usage', label: 'Usage', icon: 'chart', group: 'tech', sub: 'Data used by calls and the app this month.' },
+    { id: 'metrics', label: 'Metrics', icon: 'chart', group: 'tech', techOnly: true, sub: 'Usage across logins, clients, calls, emails and errors.' },
     { id: 'video', label: 'Video quality', icon: 'video', group: 'tech', sub: 'Call quality rules and the relay budget.' },
     { id: 'apps', label: 'Phone apps', icon: 'phone', group: 'tech', techOnly: true, sub: 'Build and publish the Android and iPhone apps.' },
 ];
@@ -511,6 +513,7 @@ export const Settings = () => {
                 {tab === 'team' && <TeamRoles />}
                 {tab === 'performance' && <PerformancePage />}
                 {tab === 'usage' && <UsagePage />}
+                {tab === 'metrics' && <MetricsPage />}
                 {tab === 'video' && <VideoQuality />}
                 {tab === 'system' && <SystemPage />}
                 {tab === 'data' && <DataPage />}

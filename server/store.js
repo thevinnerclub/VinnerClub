@@ -20,6 +20,9 @@ create table if not exists hx_records (
 );
 create index if not exists hx_records_rev_idx on hx_records (rev);
 create index if not exists hx_records_client_idx on hx_records (client_id);
+create index if not exists hx_records_kind_live_idx on hx_records (kind) where not deleted;
+create index if not exists hx_records_updated_idx on hx_records (updated_at);
+create index if not exists hx_records_by_idx on hx_records (updated_by, updated_at);
 create table if not exists hx_meta (
     key   text primary key,
     value text not null
@@ -31,6 +34,9 @@ create table if not exists hx_audit (
     action text        not null,
     detail jsonb
 );
+create index if not exists hx_audit_at_idx on hx_audit (at desc);
+create index if not exists hx_audit_action_at_idx on hx_audit (action, at desc);
+create index if not exists hx_audit_actor_at_idx on hx_audit (actor, at desc);
 create table if not exists hx_sig_members (
     room    text        not null,
     peer_id text        not null,
@@ -109,6 +115,7 @@ export async function pgStore(url) {
             return '';
         }
     })();
+    let lastPurge = 0; // the year-old audit purge runs at most once an hour per instance
     const row = (r) => ({ kind: r.kind, id: r.id, client_id: r.client_id, data: r.data, deleted: r.deleted, rev: num(r.rev) });
     return {
         kind: host.includes('neon.tech') ? 'neon' : 'postgres',
@@ -203,7 +210,10 @@ export async function pgStore(url) {
         },
         /** The activity log, newest first. Entries older than a year are removed. */
         async auditList({ limit = 100, before = 0, since = '' } = {}) {
-            await pool.query("delete from hx_audit where at < now() - interval '365 days'").catch(() => undefined);
+            if (Date.now() - lastPurge > 3600e3) {
+                lastPurge = Date.now();
+                await pool.query("delete from hx_audit where at < now() - interval '365 days'").catch(() => undefined);
+            }
             const r = await pool.query(
                 `select id, at, actor, action, detail from hx_audit where ($1::bigint = 0 or id < $1) and ($2 = '' or at >= $2::timestamptz) order by id desc limit $3`,
                 [Number(before) || 0, since || '', Math.min(1000, Math.max(1, Number(limit) || 100))],
@@ -215,8 +225,28 @@ export async function pgStore(url) {
             const r = await pool.query('select updated_by as by, kind, count(*)::int as n from hx_records where updated_at >= $1 group by updated_by, kind', [since]);
             return r.rows.map((x) => ({ by: x.by, kind: x.kind, n: x.n }));
         },
-        /** Plain query, never cached. Used by the call signaling hub. */
-        query: (text, params) => pool.query(text, params),
+        /** Grouped counts of events and records since a time, for the metrics page (days in India time). */
+        async metricsQuery(fromIso) {
+            const ev = await pool.query(
+                `select to_char(at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day, action, coalesce(actor, '') as actor, coalesce(detail->>'kind', '') as kind, count(*)::int as n,
+                        coalesce(sum(case when action = 'call_ended' and detail->>'sec' ~ '^[0-9]+([.][0-9]+)?$' then (detail->>'sec')::numeric end), 0)::float as sec,
+                        count(*) filter (where detail->>'relay' = 'true')::int as relay
+                 from hx_audit where at >= $1::timestamptz group by 1, 2, 3, 4 order by 1 limit 20000`,
+                [fromIso],
+            );
+            const rec = await pool.query(
+                `select to_char(updated_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day, coalesce(updated_by, '') as by, count(*)::int as n
+                 from hx_records where updated_at >= $1::timestamptz and updated_by is not null group by 1, 2 limit 20000`,
+                [fromIso],
+            );
+            const kinds = await pool.query('select kind, count(*)::int as n from hx_records where not deleted group by kind');
+            return {
+                events: ev.rows.map((x) => ({ day: x.day, action: x.action, actor: x.actor, kind: x.kind, n: x.n, sec: Number(x.sec) || 0, relay: x.relay })),
+                changes: rec.rows.map((x) => ({ day: x.day, by: x.by, n: x.n })),
+                kinds: Object.fromEntries(kinds.rows.map((x) => [x.kind, x.n])),
+            };
+        },
+        /** Plain query, never cached. Used by the call signaling hub. */        query: (text, params) => pool.query(text, params),
         /** Run fn({ query }) inside one transaction on one connection. */
         async tx(fn) {
             const c = await pool.connect();
@@ -340,9 +370,33 @@ export function fileStore(file) {
             }
             return [...m.entries()].map(([k, n]) => ({ by: k.split('|')[0] === 'null' ? null : k.split('|')[0], kind: k.split('|')[1], n }));
         },
+        async metricsQuery(fromIso) {
+            const day = (iso) => new Date(Date.parse(iso) + 5.5 * 3600e3).toISOString().slice(0, 10);
+            const ev = new Map();
+            for (const x of db.audit ?? []) {
+                if (x.at < fromIso) continue;
+                const kind = typeof x.detail?.kind === 'string' ? x.detail.kind : '';
+                const k = `${day(x.at)}|${x.action}|${x.actor ?? ''}|${kind}`;
+                const e = ev.get(k) ?? { day: day(x.at), action: x.action, actor: x.actor ?? '', kind, n: 0, sec: 0, relay: 0 };
+                e.n += 1;
+                if (x.action === 'call_ended') e.sec += Number(x.detail?.sec) || 0;
+                if (x.detail?.relay === true) e.relay += 1;
+                ev.set(k, e);
+            }
+            const ch = new Map();
+            const kinds = {};
+            for (const r of Object.values(db.records)) {
+                if (!r.deleted) kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
+                if (!r.updated_by || !r.updated_at || r.updated_at < fromIso) continue;
+                const k = `${day(r.updated_at)}|${r.updated_by}`;
+                const e = ch.get(k) ?? { day: day(r.updated_at), by: r.updated_by, n: 0 };
+                e.n += 1;
+                ch.set(k, e);
+            }
+            return { events: [...ev.values()], changes: [...ch.values()], kinds };
+        },
         async close() {
-            clearTimeout(timer);
-            if (file) fs.writeFileSync(file, JSON.stringify(db));
+            clearTimeout(timer); if (file) fs.writeFileSync(file, JSON.stringify(db));
         },
     };
 }

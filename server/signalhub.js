@@ -336,8 +336,10 @@ export function createSignalHub({ store, now = Date.now }) {
             await a.setState(room, { ...prev, updatedAt: t });
             return;
         }
-        if (!prev || prev.startedAt !== startedAt) await a.clearAdmitted(room); // a new session
+        const fresh = !prev || prev.startedAt !== startedAt;
+        if (fresh) await a.clearAdmitted(room); // a new session
         await a.setState(room, { live: true, startedAt, endsAt, updatedAt: t });
+        if (fresh) void Promise.resolve(store?.audit?.('system', 'call_started', { room })).catch(() => 0);
         await pushState(room);
     }
 
