@@ -357,7 +357,8 @@ export const ScheduleSendModal = ({ clientId, kind: kind0 = 'upcoming', self = f
     const [who, setWho] = useState(clientId ?? state.clients[0]?.id ?? '');
     const [kind, setKind] = useState<ScheduleKind>(kind0);
     const [range, setRange] = useState(kind0 === 'upcoming' ? '14' : '30');
-    const [from, to] = rangeOf(kind, range);
+    // Fixed until the choice changes: a "now" taken on every render would change the PDF's key and remount the send panel
+    const [from, to] = useMemo(() => rangeOf(kind, range), [kind, range]);
     const count = who ? scheduleSessions(state, who, kind, from, to).length : 0;
     const doc = useMemo(() => (who ? scheduleDoc(state, colors, who, kind, from, to) : null), [state, colors, who, kind, from, to]);
     return (
@@ -417,7 +418,7 @@ export const ScheduleSendModal = ({ clientId, kind: kind0 = 'upcoming', self = f
             <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
                 {count} {count === 1 ? 'session' : 'sessions'} in this PDF{kind === 'upcoming' ? ', with the exercises for each workout' : ', with minutes, calories and sets logged'}.
             </div>
-            {doc && <SendPanel key={doc.key} doc={doc} self={self} />}
+            {doc && <SendPanel key={`${who}:${kind}:${range}`} doc={doc} self={self} />}
         </Modal>
     );
 };
