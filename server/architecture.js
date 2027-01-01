@@ -1,6 +1,7 @@
 // Live status for the System design diagram (technical admin only). Each check returns { state, detail }.
 // state: ok | warn | down | off (not configured) | unknown (no check exists). Details are fixed text:
 // no env values, tokens, hosts or error bodies are ever returned.
+import { createSmtp } from './smtp.js';
 import { turnProvider } from './turn.js';
 const timed = async (fn, ms = 4000) => {
     let timer;
@@ -34,7 +35,16 @@ const CHECKS = {
             return { state: 'down', detail: 'Configured, but GitHub did not answer' };
         }
     },
-    email: async ({ env }) => (env.SMTP_PASS ? { state: 'unknown', detail: 'Configured, sending is not tested here' } : { state: 'off', detail: 'Not configured (SMTP_PASS is not set)' }),
+    email: async ({ env }) => {
+        const smtp = createSmtp(env, { info() { } });
+        if (!smtp.configured) return { state: 'off', detail: 'Not configured (SMTP_HOST, SMTP_USER or SMTP_PASS is not set)' };
+        try {
+            await timed(() => smtp.verify(), 8000);
+            return { state: 'ok', detail: 'SMTP server accepted the login' };
+        } catch {
+            return { state: 'down', detail: 'Configured, but the SMTP server did not accept the login' };
+        }
+    },
     signaling: async ({ store }) => {
         try {
             await timed(() => store.rev());

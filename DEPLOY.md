@@ -311,7 +311,8 @@ Booked sessions go on Navin's Google Calendar with the client invited. One-time 
 1. Go to https://console.cloud.google.com, create a project (e.g. "Vinner").
 2. **APIs & Services > Library**: enable **Google Calendar API**.
 3. **OAuth consent screen**: User type **External**, app name Vinner, your email. Scopes: add
-   `.../auth/calendar.events` and `.../auth/gmail.send` (for client email-verification codes). Add Navin's Gmail as a test user, then press **Publish app**
+   `.../auth/calendar.events` and, optionally, `.../auth/gmail.send` (only a fallback for emails and verification codes: the primary way
+   to send is SMTP with a Gmail app password, see the `SMTP_*` variables). Add Navin's Gmail as a test user, then press **Publish app**
    (in "Testing" Google stops access after 7 days). Google shows "Google hasn't verified this app" once:
    Navin clicks **Advanced > Go to Vinner**. Verification is not needed for one coach.
 4. **Credentials > Create credentials > OAuth client ID**, type **Web application**. Authorized redirect URIs:

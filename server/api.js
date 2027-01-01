@@ -989,6 +989,8 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                         settings: await mailer.settings(),
                         canSend: await mailer.canSend(),
                         google: gcal.configured,
+                        smtp: !!gcal.smtp?.configured,
+                        smtpFrom: gcal.smtp?.configured ? gcal.smtp.from : '',
                         serverless: mailer.serverless,
                         verified: clients.filter((c) => emailVerified(c)).map((c) => c.name),
                         unverified: clients.filter((c) => !emailVerified(c)).map((c) => c.name),

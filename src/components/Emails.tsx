@@ -20,6 +20,8 @@ interface Res {
     settings: EmailSettings;
     canSend: boolean;
     google: boolean;
+    smtp: boolean;
+    smtpFrom: string;
     serverless: boolean;
     verified: string[];
     unverified: string[];
@@ -41,7 +43,7 @@ export const EmailSettingsCard = () => {
     }, [dataMode]);
     const icon = <span className="emic"><Icon name="mail" size={20} /></span>;
     const title = 'Emails to clients';
-    const sub = 'Sent from your Gmail, only to clients who confirmed their email.';
+    const sub = d?.smtp ? `Sent from ${d.smtpFrom || 'the official address'}, only to clients who confirmed their email.` : 'Sent from your Gmail, only to clients who confirmed their email.';
     if (dataMode !== 'cloud' || err || !d)
         return (
             <section className="card xscard">
@@ -80,7 +82,7 @@ export const EmailSettingsCard = () => {
     return (
         <section className={`card xscard${s.on && d.canSend ? ' on' : ''}`}>
             <CardHead icon={icon} title={title} sub={sub} status={status} tone={tone} />
-            {!d.canSend && (
+            {!d.canSend && !d.smtp && (
                 <Callout>
                     {d.google ? (
                         <>

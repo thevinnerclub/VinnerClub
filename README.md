@@ -350,7 +350,7 @@ the client gets a push when it's booked or declined. Server rules: clients can o
 (max 3 waiting, future times) and take it back. Data: `asks` collection, `src/components/SessionAsks.tsx`.
 
 ### Automatic emails to clients
-Sent from Navin's Gmail, only to clients with a **verified** email, only the kinds they keep on (My profile > Emails
+Sent over SMTP from the official Gmail address (`SMTP_*` with an app password; Google OAuth `gmail.send` is an optional fallback), only to clients with a **verified** email, only the kinds they keep on (My profile > Emails
 from Navin: Sessions, Payments). Navin: Settings > General > **Emails to clients** (master switch, each kind,
 reminder lead time, who gets them, Send me a sample, Recently sent).
 - Payments: new invoice with the PDF attached, receipt when marked paid, due tomorrow, overdue on day 1, 7 and 14.
@@ -362,11 +362,11 @@ save go. `POST /api/emails/invoice {id}` re-sends an invoice. Code: `server/mail
 ### Email verification (clients)
 Only a **verified** email gets Google Calendar invites (and future Vinner emails). Client: My profile > **My email**
 (add or change it) > **Verify with Google** (sign in to that Google account; identity only, `openid email`) or
-**Email me a code** (6 digits, 15 min, 5 tries, 1 a minute / 5 an hour, sent from Navin's Gmail). Changing the email
+**Email me a code** (6 digits, 15 min, 5 tries, 1 a minute / 5 an hour, sent over SMTP from the official Gmail address). Changing the email
 makes it unverified again and removes it from upcoming invites until confirmed. Nobody can mark an email verified by
 editing the client (the server keeps its own value). Navin sees "✓ Verified / Not verified" in the client window and a
-list of unverified clients on the Google Calendar card. Codes need Navin's Google connection to include
-"Send email on your behalf" (`gmail.send`); existing connections must reconnect once. Server: `/api/verify/*`.
+list of unverified clients on the Google Calendar card. Codes go out over SMTP. Without SMTP, Navin's Google connection
+must include "Send email on your behalf" (`gmail.send`); existing connections must reconnect once. Server: `/api/verify/*`.
 
 ### Removing the demo data (start fresh)
 Navin: Clients page banner "These are demo clients" > **Remove demo data**, or Settings > Data > Demo data. Removes all
