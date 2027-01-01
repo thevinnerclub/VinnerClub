@@ -733,7 +733,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     await store.setMeta(ck, JSON.stringify({ hash: sha(`${salt}:totp:${challenge}:${code}`), exp: t + 10 * 60e3, tries: 0, techVer: r.session.v }));
                     await store.setMeta(`${ck}_u`, JSON.stringify({ tries: 0 })); // single-use claim, counted in one statement
                     await store.setMeta('totp_cur', JSON.stringify({ key: ck, sent: [...sent, t] }));
-                    const m = techOtpEmail({ name: 'Amit', code, device: deviceOf(headers['user-agent']) });
+                    const m = techOtpEmail({ base: publicBase(), name: 'Amit', code, device: deviceOf(headers['user-agent']) });
                     try {
                         await mail(to, m.subject, m.html, m.text);
                     } catch (e) {
@@ -891,7 +891,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 await store.audit(identity, 'reset_requested', { ip, emailOnFile: !!acct.email });
                 if (acct.email) {
                     const nm = acct.kind === 'client' ? (await store.get('clients', acct.clientId))?.data?.name : acct.kind === 'admin' ? (await trainer())?.name : '';
-                    const m = resetEmail({ name: nm, code, link: token ? `${base}/#reset=${token}` : '' });
+                    const m = resetEmail({ base, name: nm, code, link: token ? `${base}/#reset=${token}` : '' });
                     try {
                         await mail(acct.email, m.subject, m.html, m.text);
                     } catch (e) {
@@ -1209,7 +1209,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     const code = String(randomInt(0, 1000000)).padStart(6, '0');
                     const tr = await trainer();
                     const coach = String(tr?.name ?? 'your coach');
-                    const m = verifyEmail({ name: c.name, email, coach, code });
+                    const m = verifyEmail({ base: publicBase(), name: c.name, email, coach, code });
                     try {
                         await mail(email, m.subject, m.html, m.text);
                     } catch (e) {
@@ -1331,7 +1331,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     const base = publicBase();
                     if (!base) return json(400, { error: 'Set VINNER_PUBLIC_URL to email links' });
                     if (!hitsOk(`send|${c.id}`, 5)) return json(429, { error: 'Too many emails for this client. Try again in an hour.' });
-                    const m = inviteEmail({ name: c.name, coach: me?.name, link: `${base}/#invite=${token}`, hours: INVITE_HOURS, username: c.login?.username });
+                    const m = inviteEmail({ base, name: c.name, coach: me?.name, link: `${base}/#invite=${token}`, hours: INVITE_HOURS, username: c.login?.username });
                     try {
                         await mail(to, m.subject, m.html, m.text);
                     } catch (e) {

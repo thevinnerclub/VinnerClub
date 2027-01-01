@@ -184,11 +184,13 @@ ok('no codes or tokens in the logs');
 // ---- samples for preview ----
 const dir = new URL('../.agents/tasks/auth-email/samples/', import.meta.url);
 mkdirSync(dir, { recursive: true });
-const reset = resetEmail({ name: 'Priya Sharma', code: '482 913'.replace(' ', ''), link: `${BASE}/#reset=${'a1b2c3d4'.repeat(8)}` });
-const verify = verifyEmail({ name: 'Priya Sharma', email: 'priya@gmail.com', coach: 'Navin', code: '174026' });
-const resetNoLink = resetEmail({ name: 'Amit', code: '905531' });
+const reset = resetEmail({ base: BASE, name: 'Priya Sharma', code: '482 913'.replace(' ', ''), link: `${BASE}/#reset=${'a1b2c3d4'.repeat(8)}` });
+const verify = verifyEmail({ base: BASE, name: 'Priya Sharma', email: 'priya@gmail.com', coach: 'Navin', code: '174026' });
+const resetNoLink = resetEmail({ base: BASE, name: 'Amit', code: '905531' });
 for (const [name, e] of [['reset-password', reset], ['reset-password-code-only', resetNoLink], ['verify-email', verify]]) {
-    writeFileSync(new URL(`${name}.html`, dir), e.html);
+    assert(e.html.includes(`src="${BASE}/email/vinner-banner.png"`) && e.html.includes('alt="Vinner Club"') && !/>H<span|>X<\/span>/.test(e.html), 'Vinner banner, no hx badge');
+    // the preview copy points at the local file so the banner shows when opened from disk
+    writeFileSync(new URL(`${name}.html`, dir), e.html.replace(`${BASE}/email/vinner-banner.png`, new URL('../public/email/vinner-banner.png', import.meta.url).href));
     writeFileSync(new URL(`${name}.txt`, dir), `Subject: ${e.subject}\n\n${e.text}\n`);
 }
 assert(!/<script/i.test(resetEmail({ name: '<script>x</script>', code: '123456', link: 'javascript:alert(1)' }).html));

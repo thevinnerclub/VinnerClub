@@ -236,10 +236,12 @@ ok('creation limit per hour');
 // ---- Samples for preview ----
 const dir = new URL('../.agents/tasks/tech-access/samples/', import.meta.url);
 mkdirSync(dir, { recursive: true });
-const invite = inviteEmail({ name: 'Priya Sharma', coach: 'Navin', link: `${BASE}/#invite=${'a1b2c3d4'.repeat(8)}`, hours: 72, username: 'priya' });
-const otp = techOtpEmail({ name: 'Amit', code: '482913', device: { browser: 'Chrome', os: 'Windows' } });
+const invite = inviteEmail({ base: BASE, name: 'Priya Sharma', coach: 'Navin', link: `${BASE}/#invite=${'a1b2c3d4'.repeat(8)}`, hours: 72, username: 'priya' });
+const otp = techOtpEmail({ base: BASE, name: 'Amit', code: '482913', device: { browser: 'Chrome', os: 'Windows' } });
 for (const [name, e] of [['invite', invite], ['tech-otp', otp]]) {
-    writeFileSync(new URL(`${name}.html`, dir), e.html);
+    assert(e.html.includes(`src="${BASE}/email/vinner-banner.png"`) && e.html.includes('alt="Vinner Club"') && !/>H<span|>X<\/span>/.test(e.html), 'Vinner banner, no hx badge');
+    // the preview copy points at the local file so the banner shows when opened from disk
+    writeFileSync(new URL(`${name}.html`, dir), e.html.replace(`${BASE}/email/vinner-banner.png`, new URL('../public/email/vinner-banner.png', import.meta.url).href));
     writeFileSync(new URL(`${name}.txt`, dir), `Subject: ${e.subject}\n\n${e.text}\n`);
 }
 ok('samples written: invite and tech-otp');

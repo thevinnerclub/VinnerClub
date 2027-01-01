@@ -6,6 +6,7 @@
 // Each email goes once (hx_meta "emails_sent"); the last 100 are listed for Navin (hx_meta "emails_log").
 // The timed ones (reminders, due, overdue) need an always-on server; on Vercel only the ones caused by a save go.
 import { emailVerified } from './gcal.js';
+import { bannerHtml } from './emailBanner.js';
 import { invoicePdf } from '../src/pdf/docs.js';
 
 export const DEFAULT_EMAILS = { on: true, invoices: true, receipts: true, paymentReminders: true, sessionReminders: true, reminderHours: 24, changes: true };
@@ -36,9 +37,9 @@ export const invoiceNumberOf = (invoices, inv) => {
 };
 
 /** The email around every message: dark header, white card, one button. */
-export const layout = ({ coach, title, intro, rows = [], body = '', cta, foot = '', accent = '#EA580C' }) => `<!doctype html><html><body style="margin:0;background:#F2F4F6;font-family:Arial,Helvetica,sans-serif;color:#14181C">
+export const layout = ({ base = '', coach, title, intro, rows = [], body = '', cta, foot = '', accent = '#EA580C' }) => `<!doctype html><html><body style="margin:0;background:#F2F4F6;font-family:Arial,Helvetica,sans-serif;color:#14181C">
 <div style="max-width:560px;margin:0 auto;padding:24px 14px">
-<div style="background:#14181C;border-radius:16px 16px 0 0;padding:18px 22px;color:#fff"><span style="display:inline-block;background:#232A31;border-radius:8px;padding:4px 8px;font-weight:900">H<span style="color:${accent}">X</span></span> <b style="font-size:16px;margin-left:6px">Vinner</b><span style="float:right;color:#9AA6B2;font-size:12px;padding-top:6px">${esc(coach)}</span></div>
+${bannerHtml(base)}
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:24px 22px">
 <h1 style="font-size:21px;line-height:1.25;margin:0 0 10px">${esc(title)}</h1>
 ${intro ? `<p style="font-size:15px;line-height:1.5;margin:0 0 16px;color:#333">${intro}</p>` : ''}
@@ -149,6 +150,7 @@ export function createMailer({ store, gcal, env = {}, log = console, now = () =>
             client: c,
             subject: T.s,
             html: layout({
+                base: url,
                 coach,
                 accent: d.accent,
                 title: T.t,
@@ -194,7 +196,7 @@ export function createMailer({ store, gcal, env = {}, log = console, now = () =>
             pref: 'reminders',
             client: c,
             subject: T.s,
-            html: layout({ coach, accent: d.accent, title: T.t, intro: T.i, rows: kind === 'cancelled' ? rows.slice(0, 2) : rows, body: planHtml, cta: { label: T.cta, url }, foot: kind === 'cancelled' ? '' : `Can't make it? Ask ${esc(first(coach))} to move it in Vinner.` }),
+            html: layout({ base: await appUrl(), coach, accent: d.accent, title: T.t, intro: T.i, rows: kind === 'cancelled' ? rows.slice(0, 2) : rows, body: planHtml, cta: { label: T.cta, url }, foot: kind === 'cancelled' ? '' : `Can't make it? Ask ${esc(first(coach))} to move it in Vinner.` }),
             force,
         });
     };
