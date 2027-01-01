@@ -11,6 +11,7 @@ import { makeSignalClient } from '../video/config';
 import { RemoteAudio, VideoView } from '../video/VideoView';
 import { Icon } from '../ui';
 import { getCloudSession, getToken, request } from '../cloud/api';
+import { useVisitBeacon } from '../visits';
 
 type Step = 'checking' | 'closed' | 'form' | 'waiting' | 'denied' | 'call' | 'left' | 'ended' | 'replaced';
 interface Info {
@@ -51,6 +52,7 @@ const first = (n: string) => n.split(' ')[0] || n;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
 
 export default function GuestJoin() {
+    useVisitBeacon(!getToken()); // the page is recorded as 'join'; the code is never sent
     const start = useMemo(parseHash, []);
     const signal = useMemo(() => makeSignalClient(), []);
     const [code, setCode] = useState(start.code);

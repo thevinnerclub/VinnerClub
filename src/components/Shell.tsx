@@ -13,6 +13,7 @@ import { greeting } from '../fun/quotes';
 import { Splash } from '../fun/Splash';
 import { themeCss } from '../fun/theme';
 import { useStore, type View } from '../store';
+import { useVisitBeacon } from '../visits';
 import { Avatar, css, fmtDay, fmtTime, Icon, Logo } from '../ui';
 import { FullLoader, VLoader } from './Busy';
 import { mobileCss } from '../fun/mobileCss';
@@ -39,6 +40,7 @@ import { useMe } from '../roles';
 import { workoutPickCss } from './workoutPick';
 import { landingCss } from '../landing/landingCss';
 import { SideNav, sideNavCss, useNavMini, useNavStatus } from './SideNav';
+import { ForcePassword } from './ForcePassword';
 import { VerifyGate } from './VerifyGate';
 import { chatCss } from '../video/ChatPanel';
 import { docCss, ReportPrompt } from './SendDoc';
@@ -177,12 +179,13 @@ const OWNER_TABS: View[] = ['analytics', 'clients', 'settings'];
 const OWNER_HIDDEN: View[] = ['sessions', 'calendar', 'templates', 'exercises', 'news', 'profile', 'finance', 'plans', 'promote'];
 
 export const Shell = () => {
-    const { state, role, view, setView, toast, dismissToast, saveLabel, setupNeeded, verifyGate, celebration, celebrate, logger, closeLogger, colors, themeEditorOpen, openThemeEditor, auth, signOut } = useStore();
+    const { state, role, view, setView, toast, dismissToast, saveLabel, setupNeeded, verifyGate, celebration, celebrate, logger, closeLogger, colors, themeEditorOpen, openThemeEditor, auth, signOut, tabsOff, dataMode, forcePassword } = useStore();
     const canColours = useCanPickColours();
     const calls = useCalls();
     useTableLabels();
     const [hash, setHash] = useHashRoute();
     useGoogleReturn();
+    useVisitBeacon(!auth && dataMode === 'cloud');
     // Once signed in, leave the login address. A session link from a calendar invite (#session/<id>) opens the sessions page.
     useEffect(() => {
         if (auth && hash === '#login') setHash('');
@@ -239,7 +242,9 @@ export const Shell = () => {
     // Amit doesn't coach: no live sessions, exercises, templates, announcements, coach profile or finance.
     // He starts on Analytics.
     const ownerView = isOwner && isTrainer;
-    const nav = NAV.filter((n) => (isTrainer || !n.trainerOnly) && !(ownerView && OWNER_HIDDEN.includes(n.id)));
+    // Navin only: the tabs Amit switched off are hidden (Settings is never hidden)
+    const hidden = (id: View) => auth?.kind === 'admin' && id !== 'settings' && tabsOff.includes(id);
+    const nav = NAV.filter((n) => (isTrainer || !n.trainerOnly) && !(ownerView && OWNER_HIDDEN.includes(n.id)) && !hidden(n.id));
     const current = nav.find((n) => n.id === view) ?? (ownerView ? nav.find((n) => n.id === 'analytics') : undefined) ?? nav[0];
     const liveCount = state.sessions.filter((s) => s.status === 'live').length;
     // Amit's "profile" page is Navin's coach profile, so it gets that name
@@ -281,7 +286,7 @@ export const Shell = () => {
         };
         let reduce = false;
         try {
-            reduce = (document.documentElement.classList.contains('hx-nomotion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            reduce = (document.documentElement.classList.contains('vinner-nomotion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         } catch {
             // ignore
         }
@@ -322,13 +327,24 @@ export const Shell = () => {
                 <style>{plusCss}</style>
                 <style>{landingCss}</style>
                 <Suspense fallback={<FullLoader />}>
-                    {hash === '#login' || hash.startsWith('#session/') || hash.startsWith('#reset=') ? (
+                    {hash === '#login' || hash.startsWith('#session/') || hash.startsWith('#reset=') || hash.startsWith('#invite=') ? (
                         <LoginScreen onBack={() => setHash('')} />
                     ) : (
                         <Landing signedIn={false} onSignIn={() => setHash('login')} onOpenPortal={() => setHash('login')} />
                     )}
                 </Suspense>
                 {!booted && <Splash onDone={finishBoot} />}
+            </>
+        );
+
+    if (forcePassword)
+        return (
+            <>
+                <style>{css}</style>
+                <style>{themeCss}</style>
+                <style>{themeVarsCss(colors)}</style>
+                <style>{mobileCss}</style>
+                <ForcePassword />
             </>
         );
 

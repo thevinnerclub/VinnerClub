@@ -73,7 +73,6 @@ export const clearToken = () => {
     write(SESSION_KEY, null);
     try {
         document.cookie = 'vinner_in=; Path=/; Max-Age=0';
-        document.cookie = 'hybrix_in=; Path=/; Max-Age=0'; // the marker from before the rename; the server clears the session cookie itself when it gets the sign-out
     } catch {
         // no cookies here
     }
@@ -81,7 +80,7 @@ export const clearToken = () => {
 /** The server sets a readable `vinner_in` marker with the session cookie, so a cookie sign-in is only asked about when one may exist. */
 export const hasSessionHint = () => {
     try {
-        return /(?:^|;\s*)(?:vinner|hybrix)_in=1/.test(document.cookie);
+        return /(?:^|;\s*)vinner_in=1/.test(document.cookie);
     } catch {
         return false;
     }
@@ -115,7 +114,7 @@ const track = (bg: boolean, d: 1 | -1) => {
     pending = { all: pending.all + d, fg: pending.fg + (bg ? 0 : d) };
     pendingSubs.forEach((f) => f());
 };
-const isBackground = (path: string) => path.startsWith('/api/changes') || path.startsWith('/api/sync') || path.startsWith('/api/health') || path.startsWith('/api/push') || path.startsWith('/api/auth/logout');
+const isBackground = (path: string) => path.startsWith('/api/changes') || path.startsWith('/api/sync') || path.startsWith('/api/health') || path.startsWith('/api/push') || path.startsWith('/api/visit') || path.startsWith('/api/auth/logout');
 export async function request<T>(path: string, opts: { method?: 'GET' | 'POST'; body?: unknown; timeout?: number; auth?: boolean } = {}): Promise<T> {
     const bg = isBackground(path);
     track(bg, 1);

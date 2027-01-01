@@ -37,6 +37,16 @@ create table if not exists hx_audit (
 create index if not exists hx_audit_at_idx on hx_audit (at desc);
 create index if not exists hx_audit_action_at_idx on hx_audit (action, at desc);
 create index if not exists hx_audit_actor_at_idx on hx_audit (actor, at desc);
+create table if not exists hx_visits (
+    id      bigserial   primary key,
+    at      timestamptz not null default now(),
+    page    text,
+    browser text,
+    os      text,
+    kind    text,
+    iph     text
+);
+create index if not exists hx_visits_at_idx on hx_visits (at);
 create table if not exists hx_sig_members (
     room    text        not null,
     peer_id text        not null,
@@ -117,6 +127,7 @@ export async function pgStore(url) {
         }
     })();
     let lastPurge = 0; // the year-old audit purge runs at most once an hour per instance
+    let lastVisitPurge = 0;
     const row = (r) => ({ kind: r.kind, id: r.id, client_id: r.client_id, data: r.data, deleted: r.deleted, rev: num(r.rev) });
     return {
         kind: host.includes('neon.tech') ? 'neon' : 'postgres',
@@ -215,14 +226,33 @@ export async function pgStore(url) {
             await pool.query('insert into hx_audit (actor, action, detail) values ($1, $2, $3)', [actor ?? null, action, detail ? JSON.stringify(detail) : null]).catch(() => undefined);
         },
         /** The activity log, newest first. Entries older than a year are removed. */
-        async auditList({ limit = 100, before = 0, since = '' } = {}) {
+        /** One guest visit (time, page, browser and system family, salted address hash). Rows older than 90 days are purged, at most once an hour. */
+        async addVisit({ at, page, browser, os, kind, iph }) {
+            const iso = at || new Date().toISOString();
+            await pool.query('insert into hx_visits (at, page, browser, os, kind, iph) values ($1::timestamptz, $2, $3, $4, $5, $6)', [iso, page, browser, os, kind, iph]);
+            const t = Date.parse(iso);
+            if (t - lastVisitPurge > 3600e3 || t < lastVisitPurge) {
+                lastVisitPurge = t;
+                await this.purgeVisits(90, t).catch(() => undefined);
+            }
+        },
+        /** Visits since a time, oldest first (the newest `limit` of them). */
+        async visitsSince(iso, limit = 20000) {
+            const r = await pool.query('select at, page, browser, os, kind, iph from hx_visits where at >= $1::timestamptz order by at desc, id desc limit $2', [iso, Math.max(1, Number(limit) || 20000)]);
+            return r.rows.map((x) => ({ at: new Date(x.at).toISOString(), page: x.page, browser: x.browser, os: x.os, kind: x.kind, iph: x.iph })).reverse();
+        },
+        async purgeVisits(days = 90, nowMs = Date.now()) {
+            const r = await pool.query('delete from hx_visits where at < $1::timestamptz', [new Date(nowMs - days * 864e5).toISOString()]);
+            return r.rowCount ?? 0;
+        },
+        async auditList({ limit = 100, before = 0, since = '', actor = '' } = {}) {
             if (Date.now() - lastPurge > 3600e3) {
                 lastPurge = Date.now();
                 await pool.query("delete from hx_audit where at < now() - interval '365 days'").catch(() => undefined);
             }
             const r = await pool.query(
-                `select id, at, actor, action, detail from hx_audit where ($1::bigint = 0 or id < $1) and ($2 = '' or at >= $2::timestamptz) order by id desc limit $3`,
-                [Number(before) || 0, since || '', Math.min(1000, Math.max(1, Number(limit) || 100))],
+                `select id, at, actor, action, detail from hx_audit where ($1::bigint = 0 or id < $1) and ($2 = '' or at >= $2::timestamptz) and ($4 = '' or actor = $4) order by id desc limit $3`,
+                [Number(before) || 0, since || '', Math.min(1000, Math.max(1, Number(limit) || 100)), actor || ''],
             );
             return r.rows.map((x) => ({ id: num(x.id), at: new Date(x.at).toISOString(), actor: x.actor, action: x.action, detail: x.detail }));
         },
@@ -277,7 +307,8 @@ export async function pgStore(url) {
 
 /** Same interface, kept in memory and saved to a JSON file (or nowhere, for tests). */
 export function fileStore(file) {
-    let db = { rev: 0, records: {}, meta: {}, audit: [] };
+    let db = { rev: 0, records: {}, meta: {}, audit: [], visits: [] };
+    let lastVisitPurge = 0;
     if (file && fs.existsSync(file)) {
         try {
             db = { ...db, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
@@ -375,10 +406,30 @@ export function fileStore(file) {
             db.audit = [...list, { id, at: new Date().toISOString(), actor, action, detail }].slice(-2000);
             save();
         },
-        async auditList({ limit = 100, before = 0, since = '' } = {}) {
+        async addVisit({ at, page, browser, os, kind, iph }) {
+            const iso = at || new Date().toISOString();
+            db.visits = [...(db.visits ?? []), { at: iso, page, browser, os, kind, iph }].slice(-20000);
+            const t = Date.parse(iso);
+            if (t - lastVisitPurge > 3600e3 || t < lastVisitPurge) {
+                lastVisitPurge = t;
+                await this.purgeVisits(90, t);
+            }
+            save();
+        },
+        async visitsSince(iso, limit = 20000) {
+            return (db.visits ?? []).filter((x) => x.at >= iso).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-Math.max(1, Number(limit) || 20000)).map((x) => ({ ...x }));
+        },
+        async purgeVisits(days = 90, nowMs = Date.now()) {
+            const cut = new Date(nowMs - days * 864e5).toISOString();
+            const before = (db.visits ?? []).length;
+            db.visits = (db.visits ?? []).filter((x) => x.at >= cut);
+            save();
+            return before - db.visits.length;
+        },
+        async auditList({ limit = 100, before = 0, since = '', actor = '' } = {}) {
             const list = (db.audit ?? []).map((x, i) => ({ id: x.id || i + 1, ...x }));
             return list
-                .filter((x) => (!before || x.id < before) && (!since || x.at >= since))
+                .filter((x) => (!before || x.id < before) && (!since || x.at >= since) && (!actor || x.actor === actor))
                 .sort((a, b) => b.id - a.id)
                 .slice(0, Math.min(1000, Math.max(1, Number(limit) || 100)));
         },
@@ -425,5 +476,5 @@ export function fileStore(file) {
 
 export async function openStore(env = process.env) {
     if (env.DATABASE_URL) return pgStore(env.DATABASE_URL);
-    return fileStore(env.VINNER_DATA_FILE || path.resolve(process.cwd(), 'data', 'hybrix-db.json'));
+    return fileStore(env.VINNER_DATA_FILE || path.resolve(process.cwd(), 'data', 'Vinner-db.json'));
 }

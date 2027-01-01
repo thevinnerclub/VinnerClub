@@ -48,7 +48,9 @@
 // workout logs and weigh-ins, the templates shared with or assigned to them, the exercise library and the
 // coach's public settings. A client may only change a few things: their colours, their weight and goal
 // weight, their own workout logs and weigh-ins, and on their own sessions a reschedule request or a cancellation.
-import { adminFrom, adminVer, checkLogin, clearCookies, clientVer, COOKIE_NAME, isProduction, LEGACY_COOKIE_NAME, limiter, newLogin, newSession, parseCookies, randomSecret, readToken, RENEW_AFTER_MS, SESSION_DAYS, sessionCookies, signToken, techFrom, techVer, verifySecret } from './auth.js';
+import { adminFrom, adminVer, checkLogin, clearCookies, clientVer, COOKIE_NAME, isProduction, limiter, newLogin, newSession, parseCookies, passwordProblem, randomSecret, readToken, RENEW_AFTER_MS, same, SESSION_DAYS, sessionCookies, signToken, techFrom, techVer, verifySecret } from './auth.js';
+import { createTracking, deviceOf } from './tracking.js';
+import { cleanTabPerms, isLocked, isTab, TAB_DEFS, tabForKind, tabForRequest } from './tabs.js';
 import { createUsage, monthOf } from './usage.js';
 import { buildMetrics, clampDays } from './metrics.js';
 import { architectureStatus } from './architecture.js';
@@ -60,7 +62,7 @@ import { ACTION_GROUPS, buildInsights, describe, whoOf } from './activity.js';
 import { createSecurity } from './security.js';
 import { createGcal, emailVerified, unitKeyOf } from './gcal.js';
 import { createMailer } from './mailer.js';
-import { resetEmail, verifyEmail } from './authmail.js';
+import { inviteEmail, resetEmail, techOtpEmail, verifyEmail } from './authmail.js';
 import { accessStatus, initialAccess, isGmail, publicAccess, requireVerified } from './access.js';
 import { turnProvider } from './turn.js';
 import { COLLECTIONS, SETTINGS, stable, stateToRecords, validKind } from './records.js';
@@ -86,6 +88,7 @@ const publicPlans = (p) =>
             ...(p.custom ? { custom: p.custom } : {}),
         }
         : null;
+const DAY_MS = 864e5;
 const joinGuard = new Map();
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 /** A time in the coach's time zone: day key, minutes after midnight, weekday (Monday 0). */
@@ -150,6 +153,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const reminders = createReminders({ store, push, env, log });
     const userOf = (who) => (who.tech ? 'tech' : who.kind === 'admin' ? 'admin' : `client:${who.clientId}`);
     const guard = limiter();
+    const inviteHits = new Map(); // trainer or client -> [timestamps]: invites created (30 per hour) and emailed (5 per hour per client)
     const resetIp = new Map(); // ip -> [timestamps]: at most 10 reset requests per IP per hour
     const resetLoose = new Map(); // unknown account -> [timestamps], so unknown and known accounts answer alike
     let secret = env.VINNER_TOKEN_SECRET || env.VINNER_SECRET || null;
@@ -162,6 +166,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         }
         return secret;
     };
+    const tracking = createTracking({ store, getSecret, now });
     const gcal = createGcal({ store, env, log, getSecret });
     const mailer = createMailer({ store, gcal, env, log });
     const apps = createAppBuilds({ store, env, log });
@@ -184,6 +189,28 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const clientsList = async () => (await store.listKind('clients')).map((r) => r.data).filter(Boolean);
     const trainer = async () => (await store.getCached('settings', 'trainer'))?.data ?? null;
 
+    // Client invites: the link holds a random token. Only its hash is stored (hx_meta inv_<hash>), never the token or the temporary password.
+    const INVITE_HOURS = 72;
+    const invKey = async (token) => `inv_${sha(`${await getSecret()}:inv:${token}`)}`;
+    const readMeta = async (key) => {
+        try {
+            return JSON.parse((await store.getMeta(key)) || 'null');
+        } catch {
+            return null;
+        }
+    };
+    const publicBase = () => {
+        const u = String(env.VINNER_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+        return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : '';
+    };
+    const hitsOk = (key, max) => {
+        const t = now();
+        const list = (inviteHits.get(key) ?? []).filter((x) => t - x < 3600e3);
+        if (list.length >= max) return false;
+        inviteHits.set(key, [...list, t]);
+        if (inviteHits.size > 5000) inviteHits.clear();
+        return true;
+    };
     const mail = sendMail ?? ((to, subject, html, text) => gcal.sendMail(to, subject, html, undefined, text));
     /** Passwords Navin and Amit changed in the app: salted hashes in hx_meta that win over the environment values. */
     const override = async (key) => {
@@ -221,7 +248,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         const cur = await override(key);
         const user = (acct.kind === 'tech' ? tech : admin).username;
         const { salt, hash, version, updatedAt } = newLogin(user, pw, (cur?.version || 0) + 1);
-        const ov = { salt, hash, version, updatedAt };
+        const ov = { salt, hash, version, updatedAt, ...(extra.force ? { force: true } : {}) };
         await store.setMeta(key, JSON.stringify(ov));
         return newSession(acct.kind, acct.kind === 'tech' ? techVer(tech, ov) : adminVer(admin, ov));
     };
@@ -243,36 +270,88 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         const h = headers.authorization || headers.Authorization || '';
         const bearer = /^Bearer\s+(.+)$/i.exec(h)?.[1];
         const jar = bearer ? {} : parseCookies(headers.cookie || headers.Cookie);
-        const tok = bearer || jar[COOKIE_NAME] || jar[LEGACY_COOKIE_NAME];
+        const tok = bearer || jar[COOKIE_NAME];
         if (!tok) return null;
         const via = bearer ? 'bearer' : 'cookie';
         const p = readToken(await getSecret(), tok);
         if (!p) return null;
         if (p.sid && !(await sessionLive(String(p.sid)))) return null; // signed out
-        if (p.k === 'admin') return p.v === adminVer(admin, (await credentials()).admin) ? { kind: 'admin', p, via } : null;
-        if (p.k === 'tech') return p.v === techVer(tech, (await credentials()).tech) ? { kind: 'admin', tech: true, p, via } : null;
+        if (p.k === 'admin') {
+            const ov = (await credentials()).admin;
+            return p.v === adminVer(admin, ov) && (await notCutOff('admin', p)) ? { kind: 'admin', p, via, force: !!ov?.force } : null;
+        }
+        if (p.k === 'tech') {
+            // Amit's session needs the emailed code (otp) and lasts one day from sign-in, whatever else happens
+            if (p.otp !== true || Date.now() >= (p.iat || 0) + DAY_MS) return null;
+            const ov = (await credentials()).tech;
+            return p.v === techVer(tech, ov) && (await notCutOff('tech', p)) ? { kind: 'admin', tech: true, p, via, force: !!ov?.force } : null;
+        }
         if (p.k === 'client' && p.c) {
             const c = (await store.getCached('clients', p.c))?.data;
             if (!c || c.deleted || !c.login?.hash || clientVer(c.login) !== p.v) return null;
             const acc = accessStatus(c);
             if (acc === 'rejected') return null; // a rejection ends every session at once
-            return { kind: 'client', clientId: p.c, p, acc, gmail: isGmail(c.email), via };
+            if (!(await notCutOff(`client:${p.c}`, p))) return null;
+            return { kind: 'client', clientId: p.c, p, acc, gmail: isGmail(c.email), via, force: !!c.login.force };
         }
         return null;
+    };
+    /** The tabs Amit switched off for Navin (hx_meta `tab_perms`), as { off, updatedAt, by }. */
+    const tabPerms = async () => {
+        try {
+            const r = JSON.parse((await store.getMeta('tab_perms')) || 'null');
+            return { off: cleanTabPerms(r?.off), updatedAt: typeof r?.updatedAt === 'string' ? r.updatedAt : null, by: typeof r?.by === 'string' ? r.by : null };
+        } catch {
+            return { off: [], updatedAt: null, by: null };
+        }
+    };
+    const tabsOff = async () => (await tabPerms()).off;
+    /** Records that belong to a tab Amit switched off for Navin are not sent to him (reads mirror the write check in /api/sync). */
+    const withoutOffTabs = async (who, recs) => {
+        if (who.kind !== 'admin' || who.tech) return recs;
+        const off = await tabsOff();
+        return off.length ? recs.filter((r) => !off.includes(tabForKind(r.kind, r.id))) : recs;
+    };
+    /** "Sign out everywhere" for one person: a token issued before the cut-off time (hx_meta nb_<hash of the identity>) is refused. */
+    const notCutOff = async (identity, p) => {
+        const nb = Number(await store.getMeta(`nb_${sha(identity)}`)) || 0;
+        return !nb || (p.iat || 0) >= nb;
+    };
+    // Session validity Amit sets for Navin and for clients: hours, 1 to 2160 (90 days), 720 (30 days) unless changed
+    const POLICY_DEFAULT = 720;
+    const cleanHours = (v) => {
+        const n = Math.round(Number(v));
+        return Number.isFinite(n) && n >= 1 && n <= 2160 ? n : POLICY_DEFAULT;
+    };
+    const sessionPolicy = async () => {
+        try {
+            const r = JSON.parse((await store.getMeta('session_policy')) || 'null');
+            return { trainerHours: cleanHours(r?.trainerHours), clientHours: cleanHours(r?.clientHours) };
+        } catch {
+            return { trainerHours: POLICY_DEFAULT, clientHours: POLICY_DEFAULT };
+        }
+    };
+    /** How long this kind of session may last, in ms. Amit's is fixed at one day. */
+    const validityMs = async (k) => {
+        if (k === 'tech') return DAY_MS;
+        const pol = await sessionPolicy();
+        return (k === 'admin' ? pol.trainerHours : pol.clientHours) * 36e5;
     };
     const secureFor = (headers) => isProduction(env) || /https/i.test(String(headers?.['x-forwarded-proto'] ?? ''));
     /** Issue (or renew) a session: the token for the app, and Set-Cookie lines. remember=false lasts a day and ends with the browser. */
     const sessionOut = async (p, headers = {}, remember = p.rm !== false) => {
         const t = Date.now();
-        const exp = t + (remember ? SESSION_DAYS : 1) * 864e5;
+        const validity = await validityMs(p.k);
+        // Amit's session is fixed at one day from sign-in and never extended; the others last as long as Amit set (a day at most when "remember" is off)
+        const exp = p.k === 'tech' ? Math.min(p.exp ?? t + DAY_MS, (p.iat ?? t) + DAY_MS) : t + (remember ? validity : Math.min(DAY_MS, validity));
         const sid = p.sid || randomBytes(16).toString('hex');
         if (!p.sid) await store.setMeta(sessKey(sid), JSON.stringify({ k: p.k, c: p.c ?? null, at: t }));
         const token = signToken(await getSecret(), { ...p, sid, rm: remember, ren: t, exp });
-        return { body: { token, session: { kind: p.k, clientId: p.c, expiresAt: exp }, remember }, cookies: sessionCookies(token, { remember, secure: secureFor(headers) }) };
+        return { body: { token, session: { kind: p.k, clientId: p.c, expiresAt: exp }, remember }, cookies: sessionCookies(token, { remember, secure: secureFor(headers), maxAgeSec: Math.max(1, Math.floor((exp - t) / 1000)) }) };
     };
     /** A state-changing request signed in by cookie alone must come from this site's own pages: a custom header a foreign page cannot send, and a matching Origin. */
     const csrfOk = (headers) => {
-        if (headers['x-vinner-csrf'] !== '1' && headers['x-hybrix-csrf'] !== '1') return false;
+        if (headers['x-vinner-csrf'] !== '1') return false;
         const o = headers.origin;
         if (!o) return true;
         try {
@@ -324,6 +403,11 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 data.login = { ...data.login, salt: old.salt, hash: old.hash, version: old.version, updatedAt: old.updatedAt };
                 if (old.mustChange) data.login.mustChange = true;
                 else delete data.login.mustChange;
+            }
+            // `force` is only ever set by the server: keep the stored one and ignore what the app sends
+            if (kind === 'clients' && !del && data.login) {
+                if (prev?.data?.login?.force && prev.data.login.hash) data.login.force = true;
+                else delete data.login.force;
             }
             if (kind === 'clients' && !del && data.login) delete data.login.hasPassword;
             // Only the verification itself can mark an email verified
@@ -596,6 +680,18 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 return json(200, { ok: await push.unsubscribe(String(body?.endpoint ?? '')) });
             }
 
+            // A guest page view from the public pages: page family, browser and system family, hashed address. Always answers 200.
+            if (path === '/api/visit' && method === 'POST') {
+                if (typeof body?.page === 'string' && body.page) {
+                    try {
+                        await tracking.recordVisit({ page: body.page, ua: headers['user-agent'], ip });
+                    } catch (e) {
+                        log.warn?.('[vinner] could not record a visit:', e?.message ?? e);
+                    }
+                }
+                return json(200, { ok: true });
+            }
+
             if (path === '/api/auth/login' && method === 'POST') {
                 const key = `${ip}|${String(body?.username ?? '').trim().toLowerCase()}`;
                 const wait = guard.blocked(key);
@@ -611,6 +707,45 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     return json(401, { error: r.error });
                 }
                 guard.clear(key);
+                // Amit: the password alone opens nothing. A 6-digit code goes to VINNER_TECH_EMAIL and the session is issued when it comes back.
+                if (r.session.k === 'tech') {
+                    const to = String(env.VINNER_TECH_EMAIL || '').trim();
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+                        await store.audit('tech', 'otp_mail_failed', { error: 'no technical admin email set' });
+                        return json(503, { error: 'The sign-in code cannot be sent because no technical admin email is set up on the server.' });
+                    }
+                    const t = now();
+                    const recent = (list) => (Array.isArray(list) ? list : []).filter((x) => t - x < 3600e3);
+                    let cur = null;
+                    try {
+                        cur = JSON.parse((await store.getMeta('totp_cur')) || 'null');
+                    } catch {
+                        cur = null;
+                    }
+                    const sent = recent(cur?.sent);
+                    if (sent.length && t - sent[sent.length - 1] < 60e3) return json(429, { error: 'A code was just sent. Wait a minute before asking again.' });
+                    if (sent.length >= 5) return json(429, { error: 'Too many codes were sent. Try again in an hour.' });
+                    const challenge = randomBytes(24).toString('hex');
+                    const code = String(randomInt(0, 1000000)).padStart(6, '0');
+                    const salt = await getSecret();
+                    const ck = `totp_${sha(`${salt}:totp:${challenge}`)}`;
+                    if (cur?.key) await store.setMeta(cur.key, JSON.stringify({ used: t })); // a newer code ends the older one
+                    await store.setMeta(ck, JSON.stringify({ hash: sha(`${salt}:totp:${challenge}:${code}`), exp: t + 10 * 60e3, tries: 0, techVer: r.session.v }));
+                    await store.setMeta(`${ck}_u`, JSON.stringify({ tries: 0 })); // single-use claim, counted in one statement
+                    await store.setMeta('totp_cur', JSON.stringify({ key: ck, sent: [...sent, t] }));
+                    const m = techOtpEmail({ name: 'Amit', code, device: deviceOf(headers['user-agent']) });
+                    try {
+                        await mail(to, m.subject, m.html, m.text);
+                    } catch (e) {
+                        log.warn?.('[vinner] admin sign-in code email failed:', e?.message ?? e);
+                        await store.setMeta(ck, JSON.stringify({ used: t }));
+                        await store.audit('tech', 'otp_mail_failed', { error: String(e?.message ?? e).slice(0, 120) });
+                        return json(503, { error: 'The sign-in code could not be emailed. Try again in a minute.' });
+                    }
+                    await store.audit('tech', 'tech_otp_sent', { ip });
+                    const at = to.indexOf('@');
+                    return json(200, { otpRequired: true, challenge, hint: `${to.slice(0, 1)}***${to.slice(at)}`, minutes: 10 });
+                }
                 const me = r.session.k === 'client' ? (await store.getCached('clients', r.session.c))?.data : null;
                 if (me) {
                     const st = accessStatus(me);
@@ -618,13 +753,102 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     if (st === 'pending' && requireVerified(env) && !isGmail(me.email)) return json(403, { error: 'Your account is waiting for approval from your coach. You can sign in once it is approved.', code: 'pending_approval' });
                 }
                 await store.audit(r.session.k === 'client' ? r.session.c : r.session.k, 'login', { ip });
+                await tracking.recordLogin(r.session.k === 'client' ? `client:${r.session.c}` : r.session.k, { ua: headers['user-agent'], ip }).catch(() => 0);
                 if (r.session.k !== 'client') void security.onAdminLogin(r.session.k, ip).catch(() => 0);
                 // mustChange is advisory: the app asks for a new password at once, but the server does not block other calls until it is changed
                 const mustChange = !!me?.login?.mustChange;
                 const out = await sessionOut(r.session, headers, body?.remember !== false);
-                return json(200, { ...out.body, empty: (await store.count()) === 0, ...(mustChange ? { mustChange: true } : {}), ...(me ? { access: publicAccess(me) } : {}) }, out.cookies);
+                const forced = !!me?.login?.force || (r.session.k === 'admin' && !!(await credentials()).admin?.force);
+                return json(200, { ...out.body, empty: (await store.count()) === 0, tabsOff: r.session.k === 'admin' ? await tabsOff() : [], ...(mustChange || forced ? { mustChange: true } : {}), ...(forced ? { force: true } : {}), ...(me ? { access: publicAccess(me) } : {}) }, out.cookies);
             }
 
+            // Second step of Amit's sign-in: the emailed code. 5 tries, 10 minutes, single use.
+            if (path === '/api/auth/login/otp' && method === 'POST') {
+                const bad = json(400, { error: 'That code is not right or has expired. Sign in again to get a new one.' });
+                const gk = `otp|${ip}`;
+                const wait = guard.blocked(gk);
+                if (wait) return json(429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` });
+                const challenge = String(body?.challenge ?? '');
+                const code = String(body?.code ?? '').replace(/\s/g, '');
+                if (!/^[0-9a-f]{48}$/.test(challenge) || !/^\d{6}$/.test(code)) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                const salt = await getSecret();
+                const ck = `totp_${sha(`${salt}:totp:${challenge}`)}`;
+                let rec = null;
+                try {
+                    rec = JSON.parse((await store.getMeta(ck)) || 'null');
+                } catch {
+                    rec = null;
+                }
+                if (!rec || !rec.hash || rec.used || now() > rec.exp || rec.tries >= 5) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                // Every guess is counted first, in one database statement, so guesses sent together cannot beat the 5-try limit
+                const n = (await store.bumpTries(ck)) ?? 99;
+                if (n > 5 || !same(sha(`${salt}:totp:${challenge}:${code}`), rec.hash)) {
+                    guard.fail(gk);
+                    await store.audit('tech', 'otp_failed', { ip });
+                    void security.onLoginFailed(ip, tech.username).catch(() => 0);
+                    return bad;
+                }
+                const ver = techVer(tech, (await credentials()).tech);
+                if (rec.techVer !== ver || (await store.bumpTries(`${ck}_u`)) !== 1) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                await store.setMeta(ck, JSON.stringify({ used: now() }));
+                guard.clear(gk);
+                await store.audit('tech', 'login', { ip });
+                await tracking.recordLogin('tech', { ua: headers['user-agent'], ip }).catch(() => 0);
+                void security.onAdminLogin('tech', ip).catch(() => 0);
+                const out = await sessionOut({ ...newSession('tech', ver, undefined, { days: 1 }), otp: true }, headers, body?.remember !== false);
+                return json(200, { ...out.body, empty: (await store.count()) === 0, tabsOff: [] }, out.cookies);
+            }
+
+            // A client opens the invite link and types the temporary password. One use, 5 tries, and every failure reads the same.
+            if (path === '/api/auth/invite/redeem' && method === 'POST') {
+                const bad = json(400, { error: 'This link is not valid any more. Ask your coach for a new one.' });
+                const gk = `iv|${ip}`;
+                const wait = guard.blocked(gk);
+                if (wait) return json(429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` });
+                const token = String(body?.token ?? '');
+                if (!/^[0-9a-f]{64}$/.test(token)) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                const ik = await invKey(token);
+                const rec = await readMeta(ik);
+                if (!rec || !rec.cid || rec.used || now() > rec.exp) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                // Every attempt is counted first, in one database statement, so attempts sent together cannot beat the limit
+                if (((await store.bumpTries(ik)) ?? 99) > 5) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                const crec = await store.get('clients', String(rec.cid));
+                const c = crec && !crec.deleted ? crec.data : null;
+                if (!c?.login?.hash || !verifySecret(String(body?.password ?? '').slice(0, 128), { override: c.login, envPassword: '' })) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                if ((await store.bumpTries(`invc_${ik.slice(4)}`)) !== 1) {
+                    guard.fail(gk);
+                    return bad;
+                }
+                await store.setMeta(ik, JSON.stringify({ used: now() }));
+                if (accessStatus(c) === 'rejected') return bad;
+                if (accessStatus(c) === 'pending' && requireVerified(env) && !isGmail(c.email)) return json(403, { error: 'Your account is waiting for approval from your coach. You can sign in once it is approved.', code: 'pending_approval' });
+                guard.clear(gk);
+                await store.audit(c.id, 'invite_used', { id: c.id, name: c.name });
+                await tracking.recordLogin(`client:${c.id}`, { ua: headers['user-agent'], ip }).catch(() => 0);
+                const out = await sessionOut(newSession('client', clientVer(c.login), c.id), headers, true);
+                return json(200, { ...out.body, empty: (await store.count()) === 0, tabsOff: [], mustChange: true, forceChange: true, access: publicAccess(c) }, out.cookies);
+            }
             // Forgotten password: a 6-digit code by email. Public; the answer never says whether the account exists.
             if (path === '/api/auth/reset/request' && method === 'POST') {
                 const t = now();
@@ -852,7 +1076,18 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             const who = await whoIs(headers);
             if (!who) return json(401, { error: 'Please sign in again.' }, headers.cookie && !headers.authorization ? clearCookies({ secure: secureFor(headers) }) : undefined);
             if (who.via === 'cookie' && method !== 'GET' && !csrfOk(headers)) return json(403, { error: 'Blocked: this request did not come from the Vinner app.' });
-            if (Date.now() - (who.p.ren ?? who.p.iat ?? 0) > RENEW_AFTER_MS) ctx.renew = who.p; // sliding: activity keeps the session going
+            // Force gate: a password flagged "must change" may only change it (or ask who it is) until it is done
+            if (who.force && path !== '/api/auth/password' && path !== '/api/auth/me') return json(403, { error: 'Please choose a new password first.', code: 'password_change_required' });
+            // Last active (saved at most every 5 minutes): page loads and changes only, never the quiet polling
+            if ((method === 'GET' && (path === '/api/auth/me' || path === '/api/state')) || (method !== 'GET' && !path.startsWith('/api/push/') && path !== '/api/perf/report' && !path.startsWith('/api/signal/')))
+                await tracking.touch(userOf(who)).catch(() => 0);
+            // Tabs Amit switched off for Navin: their API routes answer 403 (his session stays valid)
+            if (who.kind === 'admin' && !who.tech) {
+                const tab = tabForRequest(method, path);
+                if (tab && (await tabsOff()).includes(tab)) return json(403, { error: 'Amit turned this off for you.', code: 'tab_disabled' });
+            }
+            // sliding: activity keeps the session going (never Amit's, which ends one day after sign-in)
+            if (!who.tech && Date.now() - (who.p.ren ?? who.p.iat ?? 0) > Math.min(RENEW_AFTER_MS, (await validityMs(who.p.k)) / 2)) ctx.renew = who.p;
 
             // Verification (only when VINNER_REQUIRE_VERIFIED is on): a pending client may only verify their email
             if (who.kind === 'client' && who.acc === 'pending' && requireVerified(env) && !path.startsWith('/api/auth/') && !path.startsWith('/api/verify/') && path !== '/api/health' && path !== '/api/public')
@@ -1079,6 +1314,60 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 return json(200, { approved: true, emailSent, ...(error ? { error } : {}), username: login.username, ...(tempPassword ? { tempPassword } : { existingLogin: true }) });
             }
 
+            // Client invites: only Navin, only his own clients. The temporary password is set here and never leaves except once in this answer.
+            if (path.startsWith('/api/invites')) {
+                if (!(who.kind === 'admin' && !who.tech)) return json(403, { error: 'Only the trainer can invite clients.' });
+                if (method !== 'POST' || (path !== '/api/invites/create' && path !== '/api/invites/send')) return json(404, { error: 'Not found' });
+                const crec = await store.get('clients', String(body?.clientId ?? ''));
+                const c = crec && !crec.deleted ? crec.data : null;
+                const me = await trainer();
+                if (!c || (c.trainerId && c.trainerId !== me?.id)) return json(404, { error: 'Client not found.' });
+                if (path === '/api/invites/send') {
+                    const token = String(body?.token ?? '');
+                    const rec = /^[0-9a-f]{64}$/.test(token) ? await readMeta(await invKey(token)) : null;
+                    if (!rec || rec.cid !== c.id || rec.used || now() > rec.exp) return json(400, { error: 'This invite is not valid any more. Create a new one.' });
+                    const to = String(c.email ?? '').trim();
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return json(400, { error: 'This client has no email' });
+                    const base = publicBase();
+                    if (!base) return json(400, { error: 'Set VINNER_PUBLIC_URL to email links' });
+                    if (!hitsOk(`send|${c.id}`, 5)) return json(429, { error: 'Too many emails for this client. Try again in an hour.' });
+                    const m = inviteEmail({ name: c.name, coach: me?.name, link: `${base}/#invite=${token}`, hours: INVITE_HOURS, username: c.login?.username });
+                    try {
+                        await mail(to, m.subject, m.html, m.text);
+                    } catch (e) {
+                        log.warn?.('[vinner] invite email failed:', e?.message ?? e);
+                        await store.audit(actor(who), 'invite_mail_failed', { id: c.id });
+                        return json(502, { error: 'The email could not be sent. Use Copy or WhatsApp instead.' });
+                    }
+                    await store.audit(actor(who), 'invite_emailed', { id: c.id });
+                    return json(200, { sent: true });
+                }
+                if (!hitsOk(`create|${me?.id ?? 'trainer'}`, 30)) return json(429, { error: 'Too many invites this hour. Try again later.' });
+                let username = String(c.login?.username ?? '');
+                if (!username) {
+                    const taken = new Set([admin.username, tech.username, ...(await clientsList()).filter((x) => x.id !== c.id && x.login?.username).map((x) => x.login.username)]);
+                    const base = String(c.name ?? '').split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, '') || 'client';
+                    username = base.length >= 3 ? base : `${base}fit`;
+                    for (let i = 2; taken.has(username); i++) username = `${base}${i}`;
+                }
+                const typed = body?.password == null || body.password === '' ? '' : String(body.password);
+                const why = typed ? passwordProblem(typed, { username }) : '';
+                if (why) return json(400, { error: why });
+                const pw = typed || wordPassword();
+                const login = newLogin(username, pw, (Number(c.login?.version) || 0) + 1, { mustChange: true, force: true });
+                await store.putMany([{ kind: 'clients', id: c.id, data: { ...c, login }, deleted: false }], 'system'); // signs the client out everywhere
+                const token = randomBytes(32).toString('hex');
+                const ik = await invKey(token);
+                const prev = await readMeta(`invcur_${c.id}`);
+                if (prev?.key) await store.setMeta(prev.key, JSON.stringify({ used: now() })); // a new invite ends the older link
+                const expiresAt = now() + INVITE_HOURS * 3600e3;
+                await store.setMeta(ik, JSON.stringify({ cid: c.id, exp: expiresAt, by: 'admin', tries: 0 }));
+                await store.setMeta(`invc_${ik.slice(4)}`, JSON.stringify({ tries: 0 }));
+                await store.setMeta(`invcur_${c.id}`, JSON.stringify({ key: ik }));
+                await store.audit(actor(who), 'invite_created', { id: c.id, name: c.name });
+                const base = publicBase();
+                return json(200, { token, link: base ? `${base}/#invite=${token}` : '', expiresAt, username, ...(typed ? {} : { password: pw }) });
+            }
             if (path.startsWith('/api/emails')) {
                 if (!staff(who)) return json(403, { error: 'Only the admins can see this.' });
                 if (path === '/api/emails' && method === 'GET') {
@@ -1224,6 +1513,104 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 return json(200, { ...next, techUsername: tech.username, techDefaultPassword: !env.VINNER_TECH_PASSWORD && !env.VITE_TECH_PASSWORD });
             }
 
+            // Access (technical admin only): who is signed in where, session validity, Navin's tabs, guests, initial passwords
+            if (path.startsWith('/api/access/')) {
+                if (!who.tech) return json(403, { error: 'Only the technical admin can open Access.' });
+                const idOk = (id) => id === 'tech' || id === 'admin' || /^client:.+/.test(id);
+                if (path === '/api/access/overview' && method === 'GET') {
+                    const r = await roles();
+                    const t = await trainer();
+                    const ovs = await credentials();
+                    const row = async (identity, extra) => ({ identity, ...extra, ...(await tracking.presence(identity)), revokedAt: Number(await store.getMeta(`nb_${sha(identity)}`)) || null });
+                    const users = [
+                        await row('tech', { role: 'tech', name: r.tech.name, username: tech.username, status: 'active', passwordSource: ovs.tech ? 'app' : env.VINNER_TECH_PASSWORD || env.VITE_TECH_PASSWORD ? 'env' : 'default' }),
+                        await row('admin', { role: 'admin', name: t?.name ?? 'Navin', username: admin.username, status: 'active', passwordSource: ovs.admin ? 'app' : env.VINNER_ADMIN_PASSWORD || env.VITE_ADMIN_PASSWORD ? 'env' : 'default', force: !!ovs.admin?.force }),
+                    ];
+                    for (const c of (await clientsList()).filter((x) => !x.deleted && x.login?.hash)) users.push(await row(`client:${c.id}`, { role: 'client', name: c.name, username: c.login.username, status: accessStatus(c), passwordSource: 'app', force: !!c.login.force }));
+                    const perms = await tabPerms();
+                    return json(200, { users, policy: { ...(await sessionPolicy()), techHours: 24, minHours: 1, maxHours: 2160 }, tabs: { defs: TAB_DEFS.map((d) => ({ ...d, off: perms.off.includes(d.id) })), off: perms.off, updatedAt: perms.updatedAt, by: perms.by }, retentionDays: 90 });
+                }
+                if (path === '/api/access/user' && method === 'GET') {
+                    const id = String(query.id ?? '');
+                    if (!idOk(id)) return json(400, { error: 'Pick a person.' });
+                    const cid = id.startsWith('client:') ? id.slice(7) : '';
+                    const c = cid ? (await store.get('clients', cid))?.data : null;
+                    if (cid && (!c || c.deleted)) return json(404, { error: 'Not found' });
+                    const who2 = id === 'tech' ? 'tech' : id === 'admin' ? 'admin' : cid;
+                    const list = (await store.auditList({ limit: 300, actor: who2 })).map((x) => ({ at: x.at, action: x.action, ...describe(x) }));
+                    // Failed sign-ins are logged under what was typed: match the username, email or phone of this person
+                    const names = new Set([id === 'tech' ? tech.username : id === 'admin' ? admin.username : c?.login?.username, c?.email, c?.phone && digitsOf(c.phone)].filter(Boolean).map((s) => String(s).trim().toLowerCase()));
+                    const failed = (await store.auditList({ limit: 1000 })).filter((x) => x.action === 'login_failed' && (names.has(String(x.actor ?? '').trim().toLowerCase()) || (digitsOf(x.actor).length >= 10 && names.has(digitsOf(x.actor))))).slice(0, 20).map((x) => ({ at: x.at }));
+                    return json(200, { identity: id, ...(await tracking.presence(id)), logins: list.filter((x) => x.action === 'login').slice(0, 20), logouts: list.filter((x) => x.action === 'logout').slice(0, 20), failed, actions: list.filter((x) => !['login', 'logout'].includes(x.action)).slice(0, 30) });
+                }
+                if (path === '/api/access/guests' && method === 'GET') return json(200, await tracking.visitStats(query.days));
+                if (method !== 'POST') return json(404, { error: 'Not found' });
+                if (path === '/api/access/policy') {
+                    const cur = await sessionPolicy();
+                    const pick = (v, d) => (v === undefined ? d : v);
+                    const a = pick(body?.trainerHours, cur.trainerHours);
+                    const b = pick(body?.clientHours, cur.clientHours);
+                    const okH = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 2160;
+                    if (!okH(a) || !okH(b)) return json(400, { error: 'Session validity must be a whole number of hours, from 1 to 2160 (90 days).' });
+                    const next = { trainerHours: a, clientHours: b, updatedAt: new Date(now()).toISOString(), by: 'tech' };
+                    await store.setMeta('session_policy', JSON.stringify(next));
+                    await store.audit('tech', 'session_policy_changed', { trainerHours: a, clientHours: b, was: cur });
+                    return json(200, { policy: { trainerHours: a, clientHours: b, techHours: 24, minHours: 1, maxHours: 2160 } });
+                }
+                if (path === '/api/access/tabs') {
+                    const list = Array.isArray(body?.off) ? body.off : null;
+                    if (!list || list.some((x) => typeof x !== 'string' || !isTab(x) || isLocked(x))) return json(400, { error: 'Some of those tabs do not exist or cannot be switched off.' });
+                    const before = (await tabPerms()).off;
+                    const off = cleanTabPerms(list);
+                    const next = { off, updatedAt: new Date(now()).toISOString(), by: 'tech' };
+                    await store.setMeta('tab_perms', JSON.stringify(next));
+                    await store.audit('tech', 'tab_perms', { off, added: off.filter((x) => !before.includes(x)), removed: before.filter((x) => !off.includes(x)) });
+                    return json(200, { off, updatedAt: next.updatedAt, by: next.by });
+                }
+                if (path === '/api/access/signout') {
+                    const id = String(body?.identity ?? '');
+                    if (id === 'tech') return json(400, { error: 'Use Sign out for your own session.' });
+                    if (!idOk(id)) return json(400, { error: 'Pick a person.' });
+                    if (id.startsWith('client:') && !(await store.get('clients', id.slice(7)))?.data) return json(404, { error: 'Not found' });
+                    const at = Date.now();
+                    await store.setMeta(`nb_${sha(id)}`, String(at));
+                    await store.audit('tech', 'signout_everywhere', { target: id });
+                    return json(200, { ok: true, at });
+                }
+                if (path === '/api/access/password') {
+                    const target = String(body?.target ?? '');
+                    const given = body?.newPassword == null ? '' : String(body.newPassword);
+                    if (target === 'tech') {
+                        const cur = String(body?.currentPassword ?? '');
+                        const gk = `pw|tech`;
+                        const wait = guard.blocked(gk);
+                        if (wait) return json(429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` });
+                        if (!cur || !verifySecret(cur, { override: (await credentials()).tech, envPassword: tech.password })) {
+                            guard.fail(gk);
+                            return json(400, { error: 'Your current password is not right.' });
+                        }
+                        const why = passwordProblem(given, { username: tech.username });
+                        if (why) return json(400, { error: why });
+                        if (given === cur) return json(400, { error: 'Pick a password different from the current one.' });
+                        guard.clear(gk);
+                        const session = { ...(await setPassword({ identity: 'tech', kind: 'tech' }, given)), iat: who.p.iat, exp: who.p.exp, otp: true };
+                        await store.audit('tech', 'password_set_by_tech', { target: 'tech' });
+                        const out = await sessionOut(session, headers, who.p.rm !== false);
+                        return json(200, { ok: true, ...out.body }, out.cookies);
+                    }
+                    if (target === 'admin') {
+                        const pw = given || wordPassword();
+                        const why = given ? passwordProblem(given, { username: admin.username }) : '';
+                        if (why) return json(400, { error: why });
+                        await setPassword({ identity: 'admin', kind: 'admin' }, pw, { force: true });
+                        await store.audit('tech', 'password_set_by_tech', { target: 'admin' });
+                        return json(200, { ok: true, force: true, ...(given ? {} : { password: pw }) });
+                    }
+                    return json(400, { error: 'Pick who to set the password for.' });
+                }
+                return json(404, { error: 'Not found' });
+            }
+
             if (path === '/api/system/architecture' && method === 'GET') {
                 if (!who.tech) return json(403, { error: 'The system design is for the technical admin.' });
                 return json(200, await architectureStatus({ store, env, apps }));
@@ -1332,9 +1719,16 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     return json(400, { error: 'Your current password is not right.' });
                 }
                 if (pw.length < 8 || pw.length > 128) return json(400, { error: 'Use a new password of 8 to 128 characters.' });
+                // Amit, Navin and anyone told to choose a new password must pick a strong one
+                if (acct.kind !== 'client' || who.force) {
+                    const why = passwordProblem(pw, { username: acct.kind === 'tech' ? tech.username : acct.kind === 'admin' ? admin.username : (await store.get('clients', acct.clientId))?.data?.login?.username });
+                    if (why) return json(400, { error: why });
+                }
                 if (pw === oldPw) return json(400, { error: 'Pick a password different from the current one.' });
                 guard.clear(gk);
-                const session = await setPassword(acct, pw);
+                let session = await setPassword(acct, pw);
+                // Amit's one day does not restart: the new token keeps the original sign-in time, expiry and code proof
+                if (acct.kind === 'tech') session = { ...session, iat: who.p.iat, exp: who.p.exp, otp: true };
                 await store.audit(actor(who), 'password_changed', { role: acct.kind });
                 const out = await sessionOut(session, headers, who.p.rm !== false);
                 return json(200, { ok: true, ...out.body }, out.cookies);
@@ -1363,20 +1757,20 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             if (path === '/api/auth/me' && method === 'GET') {
                 const me = who.kind === 'client' ? (await store.getCached('clients', who.clientId))?.data : null;
                 const out = await sessionOut(who.p, headers);
-                return json(200, { ...out.body, empty: (await store.count()) === 0, ...(me ? { access: publicAccess(me), verifyRequired: who.acc === 'pending' && requireVerified(env) } : {}) }, out.cookies);
+                return json(200, { ...out.body, empty: (await store.count()) === 0, tabsOff: who.kind === 'admin' && !who.tech ? await tabsOff() : [], ...(who.force ? { force: true } : {}), ...(me ? { access: publicAccess(me), verifyRequired: who.acc === 'pending' && requireVerified(env) } : {}) }, out.cookies);
             }
 
             if (path === '/api/state' && method === 'GET') {
                 const rev = await store.rev();
                 const all = await store.all();
-                return json(200, { rev, empty: all.length === 0, records: visible(who, all) });
+                return json(200, { rev, empty: all.length === 0, records: await withoutOffTabs(who, visible(who, all)) });
             }
 
             if (path === '/api/changes' && method === 'GET') {
                 const since = Math.max(0, Number(query.since) || 0);
                 const list = await store.since(since);
                 const rev = list.length ? list[list.length - 1].rev : Math.max(since, await store.rev());
-                return json(200, { rev, more: list.length >= 5000, changes: visible(who, list) });
+                return json(200, { rev, more: list.length >= 5000, changes: await withoutOffTabs(who, visible(who, list)) });
             }
 
             if (path === '/api/sync' && method === 'POST') {
@@ -1394,8 +1788,10 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 const calKeys = new Set();
                 const calChoices = []; // clients who turned calendar events on or off
                 const calClients = new Set();
+                const off = who.kind === 'admin' && !who.tech ? await tabsOff() : [];
                 for (const ch of changes) {
-                    const v = await vet(who, ch ?? {});
+                    const owner = off.length ? tabForKind(ch?.kind, ch?.id) : null;
+                    const v = owner && off.includes(owner) ? { reject: 'This area is turned off for you.' } : await vet(who, ch ?? {});
                     if (v.put) {
                         const prev = await store.get(v.put.kind, v.put.id);
                         if (v.put.kind === 'clients') clientBefore.set(v.put.id, prev);
@@ -1556,7 +1952,7 @@ export function nodeHandler(getApi, env = {}) {
         const url = new URL(req.url ?? '/', 'http://localhost');
         if (!url.pathname.startsWith('/api/')) return next ? next() : undefined;
         const origin = req.headers.origin;
-        const cors = origin && (origins.includes('*') || origins.includes(origin)) ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-headers': 'authorization, content-type, x-vinner-csrf, x-hybrix-csrf', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600' } : {};
+        const cors = origin && (origins.includes('*') || origins.includes(origin)) ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-headers': 'authorization, content-type, x-vinner-csrf', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600' } : {};
         const send = (status, body, cookies) => {
             const text = JSON.stringify(body);
             const head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Accept-Encoding', ...cors, ...(cookies?.length ? { 'set-cookie': cookies } : {}) };

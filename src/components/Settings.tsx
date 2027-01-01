@@ -19,6 +19,7 @@ import { MetricsPage } from './MetricsPage';
 import { VideoQuality } from './VideoQuality';
 import { DataPage } from './DataPage';
 import { TeamRoles } from './TeamRoles';
+import { AccessTab } from './AccessTab';
 import { ReminderSettings } from './Reminders';
 import { GoogleCalendarCard, googleCalendarCss } from './GoogleCalendar';
 import { setCardCss } from './setCard';
@@ -209,122 +210,122 @@ const GeneralSettings = ({ part }: { part: GeneralPart }) => {
     return (
         <div className="settings">
             {show('clientapp') && (
-<Section title="Client colours" sub="The colours each client sees by default. Set a client's gender on the Clients page.">
-                <div className="setlooks">
-                    {groups.map(({ g, key, label, name }) => (
-                        <div key={key} className="setlook">
-                            <Mock theme={paletteOrCoach(defaultLookFor(g, look), coach)} label={label} name={name} />
-                            <select
-                                className="input"
-                                aria-label={`Colours for ${label.toLowerCase()}`}
-                                value={look[key]}
-                                onChange={(e) => set({ [key]: e.target.value }, `${label}: ${PALETTES.find((p) => p.id === e.target.value)?.name}`)}
-                            >
-                                {PALETTES.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                        {p.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    ))}
-                </div>
-                <Toggle
-                    on={look.allowOwnColours}
-                    onChange={(v) => set({ allowOwnColours: v }, v ? 'Clients can pick their own colours' : 'Everyone sees the colours set here')}
-                    label="Let clients pick their own colours"
-                    sub="Shows the My colours picker in their profile. Off: everyone sees the colours above."
-                />
-                <div className="setrow">
-                    <span className="settext">
-                        <b>Your own portal colours</b>
-                        <small>What you see, and what clients set to "Your colours" see.</small>
-                    </span>
-                    <button className="btn sm" onClick={() => openThemeEditor(true)}>
-                        <Icon name="palette" size={14} /> Change
-                    </button>
-                </div>
-            </Section>
+                <Section title="Client colours" sub="The colours each client sees by default. Set a client's gender on the Clients page.">
+                    <div className="setlooks">
+                        {groups.map(({ g, key, label, name }) => (
+                            <div key={key} className="setlook">
+                                <Mock theme={paletteOrCoach(defaultLookFor(g, look), coach)} label={label} name={name} />
+                                <select
+                                    className="input"
+                                    aria-label={`Colours for ${label.toLowerCase()}`}
+                                    value={look[key]}
+                                    onChange={(e) => set({ [key]: e.target.value }, `${label}: ${PALETTES.find((p) => p.id === e.target.value)?.name}`)}
+                                >
+                                    {PALETTES.map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                            {p.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        ))}
+                    </div>
+                    <Toggle
+                        on={look.allowOwnColours}
+                        onChange={(v) => set({ allowOwnColours: v }, v ? 'Clients can pick their own colours' : 'Everyone sees the colours set here')}
+                        label="Let clients pick their own colours"
+                        sub="Shows the My colours picker in their profile. Off: everyone sees the colours above."
+                    />
+                    <div className="setrow">
+                        <span className="settext">
+                            <b>Your own portal colours</b>
+                            <small>What you see, and what clients set to "Your colours" see.</small>
+                        </span>
+                        <button className="btn sm" onClick={() => openThemeEditor(true)}>
+                            <Icon name="palette" size={14} /> Change
+                        </button>
+                    </div>
+                </Section>
             )}
 
             {show('clientapp') && (
-<Section title="Home screen" sub="What clients see when they open Vinner.">
-                <Toggle on={look.showBanner} onChange={(v) => set({ showBanner: v })} label="Welcome banner" sub="Greeting, countdown to the next session and their stats." />
-                {look.showBanner && (
-                    <>
-                        <div className="setrow">
-                            <span className="settext">
-                                <b>Fold the banner away after</b>
-                                <small>It stays a bit longer on a client's first visit.</small>
-                            </span>
-                            <span className="seg" role="group" aria-label="Fold the banner after">
-                                {BANNER_TIMES.map(([v, l]) => (
-                                    <button key={v} aria-pressed={look.bannerSeconds === v} onClick={() => set({ bannerSeconds: v })}>
-                                        {l}
-                                    </button>
-                                ))}
-                            </span>
-                        </div>
-                        <Toggle on={look.workoutCard} onChange={(v) => set({ workoutCard: v })} label="Workout card in the banner" sub="Shows the exercises of their next session one after another." />
-                    </>
-                )}
-                <Toggle
-                    on={look.funCopy}
-                    onChange={(v) => set({ funCopy: v })}
-                    label="Playful greetings and quotes"
-                    sub="Fun lines written for women and men. Off: calm, neutral greetings for everyone."
-                />
-                <div className="setrow col">
-                    <span className="settext">
-                        <b>Note to all clients</b>
-                        <small>A standing note at the top of every client's My sessions. For news and targeted messages, use Announcements.</small>
-                    </span>
-                    <textarea
-                        className="input"
-                        rows={2}
-                        maxLength={240}
-                        placeholder="For example: New Saturday class at 8 am from next week!"
-                        value={look.welcomeNote}
-                        onChange={(e) => set({ welcomeNote: e.target.value })}
+                <Section title="Home screen" sub="What clients see when they open Vinner.">
+                    <Toggle on={look.showBanner} onChange={(v) => set({ showBanner: v })} label="Welcome banner" sub="Greeting, countdown to the next session and their stats." />
+                    {look.showBanner && (
+                        <>
+                            <div className="setrow">
+                                <span className="settext">
+                                    <b>Fold the banner away after</b>
+                                    <small>It stays a bit longer on a client's first visit.</small>
+                                </span>
+                                <span className="seg" role="group" aria-label="Fold the banner after">
+                                    {BANNER_TIMES.map(([v, l]) => (
+                                        <button key={v} aria-pressed={look.bannerSeconds === v} onClick={() => set({ bannerSeconds: v })}>
+                                            {l}
+                                        </button>
+                                    ))}
+                                </span>
+                            </div>
+                            <Toggle on={look.workoutCard} onChange={(v) => set({ workoutCard: v })} label="Workout card in the banner" sub="Shows the exercises of their next session one after another." />
+                        </>
+                    )}
+                    <Toggle
+                        on={look.funCopy}
+                        onChange={(v) => set({ funCopy: v })}
+                        label="Playful greetings and quotes"
+                        sub="Fun lines written for women and men. Off: calm, neutral greetings for everyone."
                     />
-                </div>
-            </Section>
+                    <div className="setrow col">
+                        <span className="settext">
+                            <b>Note to all clients</b>
+                            <small>A standing note at the top of every client's My sessions. For news and targeted messages, use Announcements.</small>
+                        </span>
+                        <textarea
+                            className="input"
+                            rows={2}
+                            maxLength={240}
+                            placeholder="For example: New Saturday class at 8 am from next week!"
+                            value={look.welcomeNote}
+                            onChange={(e) => set({ welcomeNote: e.target.value })}
+                        />
+                    </div>
+                </Section>
             )}
 
             {show('sessions') && (
-<Section title="During sessions">
-                <Toggle on={look.exerciseIntro} onChange={(v) => set({ exerciseIntro: v })} label="Show each exercise's animation when it starts" sub="A pop-up for a few seconds. The thumbnail in the workout panel stays either way." />
-                <Toggle on={look.celebrations} onChange={(v) => set({ celebrations: v })} label="Celebrations" sub="Confetti when a session ends, and the personal best and streak screens." />
-                <Toggle
-                    on={look.shareCards !== false}
-                    onChange={(v) => set({ shareCards: v }, v ? 'Clients get achievement cards to share' : 'Achievement pop-ups are off (badges stay on My progress)')}
-                    label="Achievement cards to share"
-                    sub="When a client reaches a milestone (first workout, 4-week streak, 1,000 calories…), they get a story card with your name and link to post on Instagram or WhatsApp."
-                />
-            </Section>
+                <Section title="During sessions">
+                    <Toggle on={look.exerciseIntro} onChange={(v) => set({ exerciseIntro: v })} label="Show each exercise's animation when it starts" sub="A pop-up for a few seconds. The thumbnail in the workout panel stays either way." />
+                    <Toggle on={look.celebrations} onChange={(v) => set({ celebrations: v })} label="Celebrations" sub="Confetti when a session ends, and the personal best and streak screens." />
+                    <Toggle
+                        on={look.shareCards !== false}
+                        onChange={(v) => set({ shareCards: v }, v ? 'Clients get achievement cards to share' : 'Achievement pop-ups are off (badges stay on My progress)')}
+                        label="Achievement cards to share"
+                        sub="When a client reaches a milestone (first workout, 4-week streak, 1,000 calories…), they get a story card with your name and link to post on Instagram or WhatsApp."
+                    />
+                </Section>
             )}
 
             {show('clientapp') && (
-<Section title="Motion" sub="For clients who find moving screens distracting, or have older phones.">
-                <Toggle
-                    on={look.animations}
-                    onChange={(v) => set({ animations: v }, v ? 'Animations are on for clients' : 'Animations are off for all clients')}
-                    label="Animations"
-                    sub="Off: nothing moves on clients' screens. No sliding pages or moving banners, exercise animations show as still pictures, no pop-ups or confetti."
-                />
-            </Section>
+                <Section title="Motion" sub="For clients who find moving screens distracting, or have older phones.">
+                    <Toggle
+                        on={look.animations}
+                        onChange={(v) => set({ animations: v }, v ? 'Animations are on for clients' : 'Animations are off for all clients')}
+                        label="Animations"
+                        sub="Off: nothing moves on clients' screens. No sliding pages or moving banners, exercise animations show as still pictures, no pop-ups or confetti."
+                    />
+                </Section>
             )}
 
             {show('clientapp') && (
-<Section title="Page layout for clients" sub="Choose the order of the sections on each client page, and hide the ones you don't want them to see.">
-                <Toggle
-                    on={look.clientsArrange}
-                    onChange={(v) => set({ clientsArrange: v }, v ? 'Clients can rearrange their pages' : 'Clients see your layout and cannot change it')}
-                    label="Let clients rearrange their own pages"
-                    sub="Shows the Arrange page button to clients. When you change a layout here, it replaces what they arranged."
-                />
-                <LayoutEditor layouts={look.layouts} onChange={(page, l, msg) => set({ layouts: { ...look.layouts, ...(l ? { [page]: l } : {}) }, ...(l ? {} : { layouts: Object.fromEntries(Object.entries(look.layouts).filter(([k]) => k !== page)) }) }, msg)} />
-            </Section>
+                <Section title="Page layout for clients" sub="Choose the order of the sections on each client page, and hide the ones you don't want them to see.">
+                    <Toggle
+                        on={look.clientsArrange}
+                        onChange={(v) => set({ clientsArrange: v }, v ? 'Clients can rearrange their pages' : 'Clients see your layout and cannot change it')}
+                        label="Let clients rearrange their own pages"
+                        sub="Shows the Arrange page button to clients. When you change a layout here, it replaces what they arranged."
+                    />
+                    <LayoutEditor layouts={look.layouts} onChange={(page, l, msg) => set({ layouts: { ...look.layouts, ...(l ? { [page]: l } : {}) }, ...(l ? {} : { layouts: Object.fromEntries(Object.entries(look.layouts).filter(([k]) => k !== page)) }) }, msg)} />
+                </Section>
             )}
 
             {show('notify') && (auth?.kind === 'admin' ? <ReminderSettings /> : <p className="muted">Session reminders are set by the coach.</p>)}
@@ -337,9 +338,9 @@ const GeneralSettings = ({ part }: { part: GeneralPart }) => {
             )}
 
             {show('sessions') && (
-<Section title="Video calls" sub="Calls connect directly when they can. On mobile data and office Wi-Fi they often can't, and go through your TURN server instead.">
-                <CallCheck />
-            </Section>
+                <Section title="Video calls" sub="Calls connect directly when they can. On mobile data and office Wi-Fi they often can't, and go through your TURN server instead.">
+                    <CallCheck />
+                </Section>
             )}
 
             {show('sessions') && <ReportSettingsCard />}
@@ -354,7 +355,7 @@ const GeneralSettings = ({ part }: { part: GeneralPart }) => {
 };
 
 // ---- Tabs, in two groups: coaching (Navin) and technical (Amit; Navin can open them too). ----
-export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'connect' | 'team' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps' | 'metrics' | 'design';
+export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'connect' | 'team' | 'access' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps' | 'metrics' | 'design';
 const TAB_KEY = 'vinner-settings-tab';
 interface TabDef {
     id: SettingsTab;
@@ -362,25 +363,34 @@ interface TabDef {
     icon: string;
     sub: string;
     group: 'coach' | 'tech';
+    section?: TechSection;
     techOnly?: boolean;
     coachOnly?: boolean;
 }
+// Tech-admin (Amit) sections, in the order they are shown. Navin sees Coaching, then the same Technical tabs minus the tech-only ones.
+type TechSection = 'monitor' | 'build' | 'people';
+const TECH_SECTIONS: Array<[TechSection, string]> = [
+    ['monitor', 'Monitor'],
+    ['build', 'Infrastructure'],
+    ['people', 'People'],
+];
+// Order matters: most used first inside each group.
 const TABS: TabDef[] = [
     { id: 'clientapp', label: 'Client app', icon: 'palette', group: 'coach', coachOnly: true, sub: 'Colours, home screen, page layout and motion: how Vinner looks for your clients.' },
     { id: 'sessions', label: 'Sessions and calls', icon: 'video', group: 'coach', coachOnly: true, sub: 'What clients see during live sessions, call connection, and the report after each session.' },
     { id: 'notify', label: 'Reminders and alerts', icon: 'bell', group: 'coach', coachOnly: true, sub: 'Session reminders, client requests and payment alerts on your phone and laptop.' },
     { id: 'connect', label: 'Emails and calendar', icon: 'mail', group: 'coach', coachOnly: true, sub: 'Automatic emails from your Gmail, and booked sessions in Google Calendar.' },
-    { id: 'team', label: 'Team', icon: 'users', group: 'coach', sub: 'Who runs Vinner and their titles.' },
-    { id: 'data', label: 'Data and backups', icon: 'clipboard', group: 'tech', sub: 'Backups, restore, and starting fresh.' },
-    { id: 'system', label: 'System', icon: 'grid', group: 'tech', sub: 'Server, database, maintenance mode, activity log and security.' },
-    { id: 'design', label: 'System design', icon: 'share', group: 'tech', techOnly: true, sub: 'How Vinner is built: Vercel, Neon, GitHub, email and calls, with live status.' },
-    { id: 'performance', label: 'Performance', icon: 'trendup', group: 'tech', sub: 'How fast Vinner loads for people.' },
-    { id: 'usage', label: 'Usage', icon: 'chart', group: 'tech', sub: 'Data used by calls and the app this month.' },
-    { id: 'metrics', label: 'Metrics', icon: 'chart', group: 'tech', techOnly: true, sub: 'Usage across logins, clients, calls, emails and errors.' },
-    { id: 'video', label: 'Video quality', icon: 'video', group: 'tech', sub: 'Call quality rules and the relay budget.' },
-    { id: 'apps', label: 'Phone apps', icon: 'phone', group: 'tech', techOnly: true, sub: 'Build and publish the Android and iPhone apps.' },
-];
-const OLD: Record<string, SettingsTab> = { general: 'clientapp' };
+    { id: 'team', label: 'Team', icon: 'users', group: 'coach', section: 'people', sub: 'Who runs Vinner and their titles.' },
+    { id: 'access', label: 'Access', icon: 'lock', group: 'coach', section: 'people', techOnly: true, sub: 'Who can sign in, when they were last active, on which device, guest visits, session length and what Navin can see.' },
+    { id: 'system', label: 'System health', icon: 'grid', group: 'tech', section: 'monitor', sub: 'Server, database, maintenance mode, activity log and security.' },
+    { id: 'metrics', label: 'Metrics', icon: 'chart', group: 'tech', section: 'monitor', techOnly: true, sub: 'Usage across logins, clients, calls, emails and errors.' },
+    { id: 'performance', label: 'Performance', icon: 'trendup', group: 'tech', section: 'monitor', sub: 'How fast Vinner loads for people.' },
+    { id: 'usage', label: 'Data usage', icon: 'download', group: 'tech', section: 'monitor', sub: 'Data used by calls and the app this month.' },
+    { id: 'design', label: 'System design', icon: 'share', group: 'tech', section: 'build', techOnly: true, sub: 'How Vinner is built: Vercel, Neon, GitHub, email and calls, with live status.' },
+    { id: 'video', label: 'Video quality', icon: 'video', group: 'tech', section: 'build', sub: 'Call quality rules and the relay budget.' },
+    { id: 'data', label: 'Data and backups', icon: 'clipboard', group: 'tech', section: 'build', sub: 'Backups, restore, and starting fresh.' },
+    { id: 'apps', label: 'Phone apps', icon: 'phone', group: 'tech', section: 'build', techOnly: true, sub: 'Build and publish the Android and iPhone apps.' },
+]; const OLD: Record<string, SettingsTab> = { general: 'clientapp' };
 /** Open Settings on a tab (used by the maintenance bar and the reminders link). */
 export const openSettingsTab = (t: SettingsTab | 'general') => {
     const v = OLD[t] ?? (t as SettingsTab);
@@ -402,10 +412,10 @@ const readTab = (): SettingsTab | null => {
 };
 
 export const Settings = () => {
-    const { auth } = useStore();
+    const { auth, tabsOff } = useStore();
     const tech = isTechAuth(auth);
-    // Navin: coaching tabs first, then the technical ones. Amit: Team and the technical tabs (and Phone apps).
-    const tabs = TABS.filter((t) => (tech ? !t.coachOnly : !t.techOnly));
+    // Navin: coaching tabs first, then the technical ones, minus the ones Amit switched off (never Team). Amit: Team and the technical tabs (and Phone apps).
+    const tabs = TABS.filter((t) => (tech ? !t.coachOnly : !t.techOnly && (t.id === 'team' || !tabsOff.includes(`settings.${t.id}`))));
     const [want, setWant] = useState<SettingsTab>(() => readTab() ?? (tech ? 'system' : 'clientapp'));
     const tab = tabs.some((x) => x.id === want) ? want : tabs[0].id;
     const cur = tabs.find((t) => t.id === tab)!;
@@ -426,10 +436,13 @@ export const Settings = () => {
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    const groups: Array<[TabDef['group'], string]> = [
-        ['coach', tech ? 'Team' : 'Coaching'],
-        ['tech', 'Technical'],
-    ];
+    // Amit: Monitor, Infrastructure, People. Navin: Coaching, then Technical.
+    const groups: Array<[string, string, TabDef[]]> = tech
+        ? TECH_SECTIONS.map(([id, label]) => [id, label, tabs.filter((t) => t.section === id)] as [string, string, TabDef[]])
+        : [
+            ['coach', 'Coaching', tabs.filter((t) => t.group === 'coach')],
+            ['tech', 'Technical', tabs.filter((t) => t.group === 'tech')],
+        ];
     // Search across all tabs: results while typing; opening one shows its tab with the words marked
     const [q, setQRaw] = useState('');
     const [opened, setOpened] = useState(false);
@@ -453,79 +466,83 @@ export const Settings = () => {
         setTarget(title ?? null);
     };
     const mainRef = useRef<HTMLDivElement>(null);
+    // On phones the tab bar scrolls sideways: keep the open tab in view
+    useEffect(() => {
+        document.querySelector<HTMLElement>('.setnav button.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }, [tab, showResults]);
     const here = useSettingFocus(mainRef, searching && opened ? q : '', target, `${tab}|${opened}`);
     return (
         <>
-        <style>{settingsSearchCss}</style>
-        <SettingsSearchBox q={q} setQ={setQ} count={hits.length} onEnter={() => hits[0] && openHit(hits[0].e.tab, hits[0].e.title)} />
-        <div className="setshell">
-            <nav className={`setnav${searching ? ' searching' : ''}`} aria-label="Settings">
-                {groups.map(([g, label]) => {
-                    const list = tabs.filter((t) => t.group === g);
-                    if (!list.length) return null;
-                    return (
-                        <div key={g} className="setnavg">
-                            <small>{label}</small>
-                            {list.map((t) => (
-                                <button
-                                    key={t.id}
-                                    role="tab"
-                                    aria-selected={!showResults && tab === t.id}
-                                    className={`${!showResults && tab === t.id ? 'on' : ''}${searching && !perTab.get(t.id) ? ' none' : ''}`}
-                                    onClick={() => (searching ? openHit(t.id) : pick(t.id))}
-                                >
-                                    <Icon name={t.icon} size={16} />
-                                    <span>{t.label}</span>
-                                    {searching && !!perTab.get(t.id) && <i className="setnavn num">{perTab.get(t.id)}</i>}
-                                </button>
-                            ))}
-                        </div>
-                    );
-                })}
-            </nav>
-            <div className="setmain" role="tabpanel" ref={mainRef}>
-                {showResults ? (
-                    <SettingsResults q={q} hits={hits} tabs={tabs} onOpen={openHit} />
-                ) : (
-                <>
-                {searching && (
-                    <div className="setfocusbar">
-                        <Icon name="search" size={15} />
-                        <span>
-                            “{q.trim()}” in <b>{cur.label}</b>
-                            {here ? ` · ${here} ${here === 1 ? 'match' : 'matches'} marked on this tab` : ' · not on this tab'}
-                        </span>
-                        <button className="btn sm" onClick={() => setOpened(false)}>
-                            <Icon name="left" size={13} /> All results
-                        </button>
-                        <button className="btn sm ghost" onClick={() => setQ('')}>
-                            Clear
-                        </button>
-                    </div>
-                )}
-                <header className="sethead">
-                    <span className="setheadic">
-                        <Icon name={cur.icon} size={18} />
-                    </span>
-                    <div>
-                        <h2>{cur.label}</h2>
-                        <p>{cur.sub}</p>
-                    </div>
-                </header>
-                {(tab === 'clientapp' || tab === 'sessions' || tab === 'notify' || tab === 'connect') && <GeneralSettings part={tab} />}
-                {tab === 'team' && <TeamRoles />}
-                {tab === 'performance' && <PerformancePage />}
-                {tab === 'usage' && <UsagePage />}
-                {tab === 'metrics' && <MetricsPage />}
-                {tab === 'video' && <VideoQuality />}
-                {tab === 'system' && <SystemPage />}
-                {tab === 'design' && <SystemDesign />}
-                {tab === 'data' && <DataPage />}
-                {tab === 'apps' && <AppBuilds />}
-                </>
-                )}
+            <style>{settingsSearchCss}</style>
+            <SettingsSearchBox q={q} setQ={setQ} count={hits.length} onEnter={() => hits[0] && openHit(hits[0].e.tab, hits[0].e.title)} />
+            <div className="setshell">
+                <nav className={`setnav${searching ? ' searching' : ''}`} aria-label="Settings">
+                    {groups.map(([g, label, list]) => {
+                        if (!list.length) return null;
+                        return (
+                            <div key={g} className="setnavg">
+                                <small>{label}</small>
+                                {list.map((t) => (
+                                    <button
+                                        key={t.id}
+                                        role="tab"
+                                        aria-selected={!showResults && tab === t.id}
+                                        className={`${!showResults && tab === t.id ? 'on' : ''}${searching && !perTab.get(t.id) ? ' none' : ''}`}
+                                        onClick={() => (searching ? openHit(t.id) : pick(t.id))}
+                                    >
+                                        <Icon name={t.icon} size={16} />
+                                        <span>{t.label}</span>
+                                        {searching && !!perTab.get(t.id) && <i className="setnavn num">{perTab.get(t.id)}</i>}
+                                    </button>
+                                ))}
+                            </div>
+                        );
+                    })}
+                </nav>
+                <div className="setmain" role="tabpanel" ref={mainRef}>
+                    {showResults ? (
+                        <SettingsResults q={q} hits={hits} tabs={tabs} onOpen={openHit} />
+                    ) : (
+                        <>
+                            {searching && (
+                                <div className="setfocusbar">
+                                    <Icon name="search" size={15} />
+                                    <span>
+                                        “{q.trim()}” in <b>{cur.label}</b>
+                                        {here ? ` · ${here} ${here === 1 ? 'match' : 'matches'} marked on this tab` : ' · not on this tab'}
+                                    </span>
+                                    <button className="btn sm" onClick={() => setOpened(false)}>
+                                        <Icon name="left" size={13} /> All results
+                                    </button>
+                                    <button className="btn sm ghost" onClick={() => setQ('')}>
+                                        Clear
+                                    </button>
+                                </div>
+                            )}
+                            <header className="sethead">
+                                <span className="setheadic">
+                                    <Icon name={cur.icon} size={18} />
+                                </span>
+                                <div>
+                                    <h2>{cur.label}</h2>
+                                    <p>{cur.sub}</p>
+                                </div>
+                            </header>
+                            {(tab === 'clientapp' || tab === 'sessions' || tab === 'notify' || tab === 'connect') && <GeneralSettings part={tab} />}
+                            {tab === 'team' && <TeamRoles />}
+                            {tab === 'access' && <AccessTab />}
+                            {tab === 'performance' && <PerformancePage />}
+                            {tab === 'usage' && <UsagePage />}
+                            {tab === 'metrics' && <MetricsPage />}
+                            {tab === 'video' && <VideoQuality />}
+                            {tab === 'system' && <SystemPage />}
+                            {tab === 'design' && <SystemDesign />}
+                            {tab === 'data' && <DataPage />}
+                            {tab === 'apps' && <AppBuilds />}
+                        </>
+                    )}
+                </div>
             </div>
-        </div>
         </>
     );
 };

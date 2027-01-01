@@ -79,14 +79,28 @@ interface Store {
     resetDemo: () => void;
     /** Who is signed in on this device, or null. */
     auth: AuthSession | null;
-    /** Returns an error message, or null when signed in. */
-    signIn: (username: string, password: string, remember?: boolean) => Promise<string | null>;
+    /** Returns an error message, null when signed in, or { otp } when a code was emailed (the technical admin) and must be entered next. */
+    signIn: (username: string, password: string, remember?: boolean) => Promise<string | OtpStep | null>;
+    /** The emailed code for the technical admin. Returns an error message, or null when signed in. */
+    signInOtp: (challenge: string, code: string, remember?: boolean) => Promise<string | null>;
     signOut: () => void;
+    /** Tab ids Amit switched off for Navin (empty for everyone else). Applies from the next page load. */
+    tabsOff: string[];
+    /** The server wants a new password before anything else (a client invite, or a first password Amit set for Navin). */
+    forcePassword: boolean;
+    /** The new password is saved: open the app and load the data. */
+    forceDone: () => void;
+    /** Open the session an invite link gave. The person still has to choose a new password. */
+    acceptSession: (r: { token: string; session: CloudSession; tabsOff?: string[] }) => void;
     // scoped helpers enforcing access rules
     visibleClients: Client[];
     visibleTemplates: Template[];
 }
 
+/** The technical admin's second sign-in step: a code was emailed; `hint` is the masked address. */
+export interface OtpStep {
+    otp: { challenge: string; hint: string; minutes: number };
+}
 const KEY = 'vinner-state-v1';
 const Ctx = createContext<Store | null>(null);
 
@@ -219,6 +233,8 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
     const [verifyGate, setVerifyGate] = useState(false); // the server asked this client to confirm their email first
     const [sync, setSync] = useState<SyncInfo | null>(cloud ? { status: 'loading' } : null);
     const [auth, setAuth] = useState<AuthSession | null>(initialAuth);
+    const [tabsOff, setTabsOff] = useState<string[]>([]);
+    const [forcePassword, setForcePassword] = useState(false); // the server wants a new password first
     const [role, setRoleRaw] = useState<Role>(() =>
         initialAuth?.kind === 'client' && initialAuth.clientId ? { kind: 'client', clientId: initialAuth.clientId } : { kind: 'trainer' },
     );
@@ -319,18 +335,44 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
         notify('Reset to a clean start');
     }, [notify]);
 
+    /** A cloud sign-in succeeded (password, or the emailed code for the technical admin): keep the token and open the app. */
+    const finishSignIn = useCallback(
+        (r: { token: string; session: CloudSession; mustChange?: boolean; force?: boolean; tabsOff?: string[] }, remember: boolean) => {
+            saveToken(r.token, r.session, remember);
+            setTabsOff(Array.isArray(r.tabsOff) ? r.tabsOff : []);
+            setForcePassword(!!r.force);
+            if (r.mustChange && !r.force) window.setTimeout(() => notify('Your coach set a temporary password. Choose your own in My profile > Change password.'), 800);
+            clearCache();
+            setLoaded(false);
+            setAuth(toAuth(r.session));
+            setRoleRaw(r.session.kind === 'client' && r.session.clientId ? { kind: 'client', clientId: r.session.clientId } : { kind: 'trainer' });
+            setView('sessions');
+        },
+        [notify],
+    );
+    const signInOtp = useCallback(
+        async (challenge: string, code: string, remember = true): Promise<string | null> => {
+            try {
+                const r = await request<{ token: string; session: CloudSession; tabsOff?: string[] }>('/api/auth/login/otp', { method: 'POST', body: { challenge, code, remember }, auth: false });
+                finishSignIn(r, remember);
+                return null;
+            } catch (e) {
+                return e instanceof ApiError ? e.message : 'Sign-in failed. Please try again.';
+            }
+        },
+        [finishSignIn],
+    );
+
+    const acceptSession = useCallback((r: { token: string; session: CloudSession; tabsOff?: string[] }) => finishSignIn({ ...r, mustChange: true, force: true }, true), [finishSignIn]);
+
     const signIn = useCallback(
-        async (username: string, password: string, remember = true): Promise<string | null> => {
+        async (username: string, password: string, remember = true): Promise<string | OtpStep | null> => {
             if (cloud) {
                 try {
-                    const r = await request<{ token: string; session: CloudSession; mustChange?: boolean }>('/api/auth/login', { method: 'POST', body: { username, password, remember }, auth: false });
-                    saveToken(r.token, r.session, remember);
-                    if (r.mustChange) window.setTimeout(() => notify('Your coach set a temporary password. Choose your own in My profile > Change password.'), 800);
-                    clearCache();
-                    setLoaded(false);
-                    setAuth(toAuth(r.session));
-                    setRoleRaw(r.session.kind === 'client' && r.session.clientId ? { kind: 'client', clientId: r.session.clientId } : { kind: 'trainer' });
-                    setView('sessions');
+                    const r = await request<{ token?: string; session?: CloudSession; mustChange?: boolean; force?: boolean; tabsOff?: string[]; otpRequired?: boolean; challenge?: string; hint?: string; minutes?: number }>('/api/auth/login', { method: 'POST', body: { username, password, remember }, auth: false });
+                    if (r.otpRequired && r.challenge) return { otp: { challenge: r.challenge, hint: r.hint ?? '', minutes: r.minutes ?? 10 } };
+                    if (!r.token || !r.session) return 'Sign-in failed. Please try again.';
+                    finishSignIn({ token: r.token, session: r.session, mustChange: r.mustChange, force: r.force, tabsOff: r.tabsOff }, remember);
                     return null;
                 } catch (e) {
                     return e instanceof ApiError ? e.message : 'Sign-in failed. Please try again.';
@@ -344,7 +386,7 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
             setView('sessions');
             return null;
         },
-        [state],
+        [state, finishSignIn],
     );
 
     const signOut = useCallback(() => {
@@ -363,6 +405,8 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
                 setLoadError('');
             } else clearSession();
             setAuth(null);
+            setTabsOff([]);
+            setForcePassword(false);
             setVerifyGate(false);
             setRoleRaw({ kind: 'trainer' });
             setView('sessions');
@@ -400,6 +444,7 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
                 setState(fn);
             },
             onStatus: (i) => setSync((p) => ({ ...(p ?? { status: 'synced' }), ...i })),
+            onForce: () => setForcePassword(true),
             onAuthLost: () => {
                 readyRef.current = false;
                 signOutRef.current();
@@ -433,6 +478,11 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
                         signOutRef.current();
                         return;
                     }
+                    if (e instanceof ApiError && e.code === 'password_change_required') {
+                        setForcePassword(true);
+                        setLoaded(true);
+                        return;
+                    }
                     if (e instanceof ApiError && (e.code === 'verification_required' || e.code === 'pending_approval')) {
                         setVerifyGate(true);
                         setLoaded(true);
@@ -442,10 +492,12 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
                 });
         }
         // Renew the 30 days on every open
-        request<{ token: string; session: CloudSession; verifyRequired?: boolean }>('/api/auth/me')
+        request<{ token: string; session: CloudSession; verifyRequired?: boolean; force?: boolean; tabsOff?: string[] }>('/api/auth/me')
             .then((r) => {
                 saveToken(r.token, r.session);
+                setTabsOff(Array.isArray(r.tabsOff) ? r.tabsOff : []);
                 if (r.verifyRequired) setVerifyGate(true);
+                if (r.force) setForcePassword(true);
             })
             .catch((e: unknown) => {
                 if (alive && e instanceof ApiError && e.status === 401) signOutRef.current();
@@ -472,6 +524,11 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
             })
             .catch(() => undefined);
     }, [cloud, authKey]);
+
+    const forceDone = useCallback(() => {
+        setForcePassword(false);
+        setAttempt((a) => a + 1); // load the data now that the server allows it
+    }, []);
 
     const verifyDone = useCallback(() => {
         setVerifyGate(false);
@@ -570,13 +627,18 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
         resetDemo,
         auth,
         signIn,
+        signInOtp,
         signOut,
+        tabsOff,
+        forcePassword,
+        forceDone,
+        acceptSession,
         visibleClients,
         visibleTemplates,
     };
     // Navin's "Animations" setting, for clients (and Navin previewing as a client)
     const noMotion = role.kind === 'client' && state.clientLook?.animations === false;
-    if (typeof document !== 'undefined') document.documentElement.classList.toggle('hx-nomotion', noMotion);
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('vinner-nomotion', noMotion);
 
     const photoMap = useMemo(() => {
         const m: Record<string, string> = {};

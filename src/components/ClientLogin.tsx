@@ -7,6 +7,7 @@ import type { Client } from '../data';
 import { useStore } from '../store';
 import { fmtDate, Icon, Modal } from '../ui';
 import { BusyButton } from './Busy';
+import { InviteClient } from './InviteClient';
 
 export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose: () => void }) => {
     const { state, update, notify, dataMode } = useStore();
@@ -19,6 +20,7 @@ export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose:
     const [done, setDone] = useState<{ username: string; password: string } | null>(null);
     const [sharing, setSharing] = useState(false);
     const [resetting, setResetting] = useState(false);
+    const [inviting, setInviting] = useState(false);
 
     const put = (l?: ClientLogin) => update((s) => ({ ...s, clients: s.clients.map((c) => (c.id === client.id ? { ...c, login: l } : c)) }));
 
@@ -64,6 +66,8 @@ export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose:
         onClose();
     };
 
+    // Cloud: a client without a login, or a coach who taps "Send invite link", goes through the invite flow
+    if (dataMode === 'cloud' && (!existing || inviting)) return <InviteClient client={client} onClose={onClose} />;
     if (done || sharing) {
         return (
             <Modal
@@ -94,6 +98,11 @@ export const ClientLoginModal = ({ client, onClose }: { client: Client; onClose:
                         <BusyButton className="btn" busy={resetting} busyLabel="Resetting…" onClick={resetOnServer} title="Make a new one-time password">
                             <Icon name="repeat" size={14} /> Reset password
                         </BusyButton>
+                    )}
+                    {existing && dataMode === 'cloud' && (
+                        <button className="btn" onClick={() => setInviting(true)} title="A one-use link and a temporary password, sent separately">
+                            <Icon name="send" size={14} /> Send invite link
+                        </button>
                     )}
                     {existing && (
                         <button className="btn" onClick={() => setSharing(true)} title="WhatsApp or email the sign-in steps (without the password)">

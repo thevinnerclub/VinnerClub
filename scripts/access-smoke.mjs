@@ -7,6 +7,7 @@ import { accessStatus, initialAccess, isGmail, publicAccess, requireVerified } f
 import { createApi } from '../server/api.js';
 import { hashPassword } from '../server/auth.js';
 import { fileStore } from '../server/store.js';
+import { techSignIn } from './tech-otp.mjs';
 
 const ok = (name) => console.log(`  ok  ${name}`);
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
@@ -29,7 +30,7 @@ assert.equal(requireVerified({ VINNER_REQUIRE_VERIFIED: 'true' }), true);
 assert.equal(publicAccess({ email: 'x@gmail.com', access: initialAccess('x@gmail.com') }).isGmail, true);
 ok('accessStatus, requireVerified, publicAccess');
 
-const baseEnv = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: 'test-secret-test-secret-test-secret', VINNER_PUBLIC_URL: 'https://app.example' };
+const baseEnv = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: 'test-secret-test-secret-test-secret', VINNER_PUBLIC_URL: 'https://app.example', VINNER_TECH_EMAIL: 'amit@example.com' };
 const state = {
     version: 17,
     trainer: { id: 't-1', name: 'Navin', email: 'navin@vinner.club' },
@@ -56,7 +57,7 @@ const rig = async (extraEnv = {}) => {
     r.call = (method, path, body, token) => r.api.handle({ method, path, body, headers: token ? { authorization: `Bearer ${token}` } : {}, ip: `ip-${r.n++}` });
     r.signIn = async (u, pw) => (await r.call('POST', '/api/auth/login', { username: u, password: pw })).body.token;
     r.navin = await r.signIn('navin', baseEnv.VINNER_ADMIN_PASSWORD);
-    r.amit = await r.signIn('amit', baseEnv.VINNER_TECH_PASSWORD);
+    r.amit = await techSignIn(r.call, r.mails, { password: baseEnv.VINNER_TECH_PASSWORD });
     assert.equal((await r.call('POST', '/api/import', { state }, r.navin)).status, 200);
     r.put = (data, token = r.navin) => r.call('POST', '/api/sync', { changes: [{ kind: 'clients', id: data.id, data }] }, token);
     r.rec = async (id) => (await r.store.get('clients', id)).data;

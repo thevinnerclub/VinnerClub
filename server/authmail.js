@@ -1,4 +1,4 @@
-// The sign-in emails (password reset and email confirmation codes) in the Vinner look: dark header with the HX
+// The sign-in emails (password reset and email confirmation codes) in the Vinner look: dark header with the vinner
 // mark, white card, orange accent (same colours as server/mailer.js). Each returns { subject, html, text }:
 // the plain-text part is sent along for mail apps that don't show HTML. Every value is escaped here.
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -9,7 +9,7 @@ const FONT = "Arial,Helvetica,sans-serif";
 /** Only http(s) links go into an email. */
 const safeUrl = (u) => (/^https?:\/\/[^\s"'<>]+$/i.test(String(u ?? '')) ? String(u) : '');
 
-const shell = ({ preheader, title, intro, code, minutes, link, linkLabel, foot }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>
+const shell = ({ preheader, title, intro, code, minutes, link, linkLabel, foot, extra = '', linkLead = 'Or skip the code and use the button:' }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>
 <body style="margin:0;background:#F2F4F6;font-family:${FONT};color:#14181C">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F2F4F6">${esc(preheader)}</div>
 <div style="max-width:560px;margin:0 auto;padding:24px 14px">
@@ -17,9 +17,9 @@ const shell = ({ preheader, title, intro, code, minutes, link, linkLabel, foot }
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:26px 22px">
 <h1 style="font-size:21px;line-height:1.25;margin:0 0 10px">${esc(title)}</h1>
 <p style="font-size:15px;line-height:1.5;margin:0 0 16px;color:#333">${intro}</p>
-<div style="background:#F6F7F8;border:1px solid #E3E7EA;border-radius:14px;padding:16px 10px;text-align:center;margin:0 0 6px"><div style="font-size:12px;color:#6B7680;letter-spacing:1px;text-transform:uppercase;margin:0 0 6px">Your code</div><div style="font-size:34px;letter-spacing:8px;font-weight:800;color:#14181C">${esc(code)}</div></div>
+${code === undefined ? '' : `<div style="background:#F6F7F8;border:1px solid #E3E7EA;border-radius:14px;padding:16px 10px;text-align:center;margin:0 0 6px"><div style="font-size:12px;color:#6B7680;letter-spacing:1px;text-transform:uppercase;margin:0 0 6px">Your code</div><div style="font-size:34px;letter-spacing:8px;font-weight:800;color:#14181C">${esc(code)}</div></div>
 <p style="font-size:13px;color:#6B7680;margin:8px 0 0;text-align:center">Works for ${minutes} minutes and only once.</p>
-${link ? `<p style="font-size:14px;color:#333;margin:22px 0 0">Or skip the code and use the button:</p><p style="margin:10px 0 6px"><a href="${esc(link)}" style="display:inline-block;background:${ACCENT};color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px">${esc(linkLabel)}</a></p><p style="font-size:12px;color:#8A949E;word-break:break-all;margin:6px 0 0">If the button does not work, copy this address into your browser:<br>${esc(link)}</p>` : ''}
+`}${extra}${link ? `<p style="font-size:14px;color:#333;margin:22px 0 0">${esc(linkLead)}</p><p style="margin:10px 0 6px"><a href="${esc(link)}" style="display:inline-block;background:${ACCENT};color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px">${esc(linkLabel)}</a></p><p style="font-size:12px;color:#8A949E;word-break:break-all;margin:6px 0 0">If the button does not work, copy this address into your browser:<br>${esc(link)}</p>` : ''}
 <p style="font-size:13px;color:#6B7680;line-height:1.5;margin:20px 0 0">${foot}</p>
 </div>
 <p style="font-size:11.5px;color:#8A949E;text-align:center;line-height:1.5;margin:14px 0 0">Vinner will never ask you for this code or your password by phone, chat or reply. Nobody at Vinner needs it.</p>
@@ -81,4 +81,68 @@ export const verifyEmail = ({ name, email, coach, code, minutes = 10 }) => {
         'Vinner never asks for this code or your password by phone, chat or reply.',
     ].join('\n');
     return { subject, html, text };
+};
+
+/** The sign-in code for the technical admin: sent to VINNER_TECH_EMAIL after the password was right. device: { browser, os } families only. */
+export const techOtpEmail = ({ name, code, minutes = 10, device = {} }) => {
+    const where = [device.browser, device.os].filter((x) => x && x !== 'other').join(' on ');
+    const subject = `${code} is your Vinner admin sign-in code`;
+    const html = shell({
+        preheader: `Your Vinner admin sign-in code is ${code}`,
+        title: 'Your admin sign-in code',
+        intro: `Hi ${esc(first(name))}, someone entered your Vinner technical admin password${where ? ` from ${esc(where)}` : ''}. Enter this code to finish signing in.`,
+        code,
+        minutes,
+        link: '',
+        linkLabel: '',
+        foot: "Wasn't you? Do not share this code. Your password alone cannot sign in, but change it soon. The session you open lasts 1 day.",
+    });
+    const text = [
+        'Your Vinner admin sign-in code',
+        '',
+        `Hi ${first(name)}, someone entered your Vinner technical admin password${where ? ` from ${where}` : ''}. Enter this code to finish signing in:`,
+        '',
+        `    ${code}`,
+        '',
+        `It works for ${minutes} minutes and only once. The session you open lasts 1 day.`,
+        '',
+        "Wasn't you? Do not share this code. Your password alone cannot sign in, but change it soon.",
+        'Vinner never asks for this code or your password by phone, chat or reply.',
+    ].join('\n');
+    return { subject, html, text };
+};
+
+/** A client invite: a one-use link, three steps and the expiry. The temporary password is never part of it: the coach sends it separately. */
+export const inviteEmail = ({ name, coach, link, hours = 72, username = '' }) => {
+    const url = safeUrl(link);
+    const who = String(coach ?? '').trim() || 'your coach';
+    const days = hours % 24 === 0 ? `${hours / 24} days` : `${hours} hours`;
+    const steps = ['Open the link and enter the temporary password from ' + who + '.', 'Choose your own new password.', 'Add your details so your coach can plan for you.'];
+    const list = steps.map((s, i) => `<tr><td style="vertical-align:top;padding:4px 10px 4px 0"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;background:${ACCENT};color:#fff;font-size:12px;font-weight:700">${i + 1}</span></td><td style="font-size:14px;line-height:1.5;color:#333;padding:4px 0">${esc(s)}</td></tr>`).join('');
+    const user = String(username ?? '').trim();
+    const extra = `<table role="presentation" style="border-collapse:collapse;margin:0 0 6px">${list}</table>${user ? `<p style="font-size:14px;color:#333;margin:12px 0 0">Your username: <b>${esc(user)}</b></p>` : ''}<p style="font-size:13px;color:#6B7680;margin:12px 0 0">Your temporary password comes separately from ${esc(who)}. It is not in this email.</p>`;
+    const html = shell({
+        preheader: `${who} invited you to Vinner`,
+        title: `${who} invited you to Vinner`,
+        intro: `Hi ${esc(first(name))}, your coach has set up your Vinner account. Follow these steps to get started.`,
+        extra,
+        link: url,
+        linkLabel: 'Open Vinner',
+        linkLead: 'Start here:',
+        foot: `This link works once and expires in ${esc(days)}. Need a new one? Ask ${esc(who)}.`,
+    });
+    const text = [
+        'Welcome to Vinner',
+        '',
+        `Hi ${first(name)}, ${who} set up your Vinner account.`,
+        '',
+        ...steps.map((s, i) => `${i + 1}. ${s}`),
+        ...(url ? ['', 'Your link (works once):', url] : []),
+        ...(user ? ['', `Your username: ${user}`] : []),
+        '',
+        `Your temporary password comes separately from ${who}. It is not in this email.`,
+        `The link expires in ${days}. Need a new one? Ask ${who}.`,
+        'Vinner never asks for this code or your password by phone, chat or reply.',
+    ].join('\n');
+    return { subject: `${who} invited you to Vinner`, html, text };
 };

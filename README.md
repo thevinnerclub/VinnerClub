@@ -18,7 +18,7 @@ Other scripts: `npm run build` (production build in `dist/`), `npm start` (serve
 ## Backend and database (Neon)
 The app now has a Node API (`server/`) that keeps everything in Postgres. It is built for **Neon**, and any Postgres works.
 
-**Without a database** (now): `npm run dev` runs the API too and keeps the data in `data/hybrix-db.json` on your laptop.
+**Without a database** (now): `npm run dev` runs the API too and keeps the data in `data/Vinner-db.json` on your laptop.
 Sign in as `navin` / `Vinner@2026`; the first time, the app asks what to start with (this browser's data, a fresh start
 or the demo data). From then on every device that opens the app sees the same data.
 
@@ -422,6 +422,14 @@ Enter moves, Esc cancels, then Undo. Classes move together. Phones use Move. Cod
 - Server: `server/gcal.js`, `/api/google/*`. Needs `VINNER_GOOGLE_CLIENT_ID`, `VINNER_GOOGLE_CLIENT_SECRET`,
   `VINNER_PUBLIC_URL` (see DEPLOY.md). The refresh token is stored encrypted in the database.
 
+### Client invites and sign-in codes
+Navin: Clients > a client > **Send invite link** sets a temporary password and makes a one-use link (72 hours). Share it by
+Copy, WhatsApp, Email or the phone's share sheet; the temporary password is shown separately and never in the link or email.
+The client opens the link, enters the temporary password, must choose their own, then fills in their profile. Amit signs in
+with his password plus a 6-digit code emailed to `VINNER_TECH_EMAIL` (needs `SMTP_*`; session fixed at 1 day).
+`VINNER_PUBLIC_URL` is used for invite and reset links. The `hx_visits` table is created at start (`npm run db:setup` also does it).
+Server: `/api/invites/create`, `/api/invites/send`, `/api/auth/invite/redeem`.
+
 ### Security alerts (technical admin only, Settings > System)
 Sent to Amit's phone and laptop (Web Push) and written to the activity log (filter: Security). Turn on per device
 with **Alert this device**, then **Send a test**.
@@ -499,7 +507,7 @@ Picked photos open a crop window (drag, pinch or slider to zoom, rotate). Saved 
 
 - The mark (`src/brand.tsx`): an italic H on a hexagon plate (like a hex dumbbell) with a rising orange bolt as the crossbar. Original artwork made from simple shapes, no fonts or third-party art. `<Logo size motion="intro|loop|both" />`, `<BrandIntro />`.
 - Loading: the plate pops in, its edge draws, the bars rise, the bolt swipes across and shines, then "Vinner" rises in letter by letter and an orange ring runs around the plate while loading. Used by the boot screen in `index.html` (before the app's code loads), the splash, the connecting screen, the sign-in page and the About page header. Turned off by Settings → Animations off or the phone's "reduce motion".
-- Icons in `public/icons`: icon-192/512 (rounded tile), maskable-512 (Android), apple-touch-icon (iPhone), favicon.svg / favicon-32. Service worker cache bumped to `hx-v3` so phones pick up the new icons.
+- Icons in `public/icons`: icon-192/512 (rounded tile), maskable-512 (Android), apple-touch-icon (iPhone), favicon.svg / favicon-32. Service worker cache bumped to `vinner-v3` so phones pick up the new icons.
 
 
 ## No demo data

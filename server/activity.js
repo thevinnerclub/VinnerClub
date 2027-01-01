@@ -4,8 +4,8 @@
 
 const DAY = 864e5;
 export const ACTION_GROUPS = {
-    signin: ['login', 'login_failed', 'logout'],
-    changes: ['maintenance_on', 'maintenance_scheduled', 'maintenance_off', 'video_policy', 'roles', 'client_login', 'client_removed', 'client_added', 'gcal_connected', 'gcal_disconnected', 'gcal_options', 'gcal_error', 'client_calendar', 'email_verified', 'email_unverified', 'join_request', 'app_build', 'app_publish', 'app_settings', 'call_started', 'call_ended', 'email_sent', 'email_failed', 'password_changed', 'password_reset', 'password_reset_manual', 'reset_requested', 'reset_mail_failed', 'password_override_removed'],
+    signin: ['login', 'login_failed', 'logout', 'tech_otp_sent', 'otp_failed'],
+    changes: ['maintenance_on', 'maintenance_scheduled', 'maintenance_off', 'video_policy', 'roles', 'client_login', 'client_removed', 'client_added', 'gcal_connected', 'gcal_disconnected', 'gcal_options', 'gcal_error', 'client_calendar', 'email_verified', 'email_unverified', 'join_request', 'app_build', 'app_publish', 'app_settings', 'call_started', 'call_ended', 'email_sent', 'email_failed', 'password_changed', 'password_reset', 'password_reset_manual', 'reset_requested', 'reset_mail_failed', 'password_override_removed', 'tab_perms', 'session_policy_changed', 'signout_everywhere', 'password_set_by_tech', 'invite_created', 'invite_used', 'invite_emailed'],
     errors: ['api_error'],
     data: ['import', 'replace', 'export'],
     security: ['security_alert', 'security_settings'],
@@ -161,6 +161,24 @@ export const describe = (x) => {
             return { text: `Security alert: ${d.title ?? ''}${d.body ? ` · ${d.body}` : ''}`, tone: 'bad', group: 'security' };
         case 'security_settings':
             return { text: `Changed security alerts${d.on === false ? ': turned off' : ''}`, tone: 'info', group: 'security' };
+        case 'tech_otp_sent':
+            return { text: 'A sign-in code was emailed to the technical admin', tone: 'info', group: 'signin' };
+        case 'otp_failed':
+            return { text: 'A wrong sign-in code was entered for the technical admin', tone: 'warn', group: 'signin' };
+        case 'tab_perms':
+            return { text: `Changed which tabs Navin can open`, tone: 'warn', group: 'changes' };
+        case 'session_policy_changed':
+            return { text: `Changed how long sign-ins last: Navin  h, clients  h`, tone: 'info', group: 'changes' };
+        case 'signout_everywhere':
+            return { text: 'Signed someone out of every device', tone: 'warn', group: 'changes' };
+        case 'password_set_by_tech':
+            return { text: `Set a new password for `, tone: 'warn', group: 'changes' };
+        case 'invite_created':
+            return { text: 'Created a sign-in invite for a client', tone: 'info', group: 'changes' };
+        case 'invite_used':
+            return { text: 'Opened a sign-in invite', tone: 'good', group: 'changes' };
+        case 'invite_emailed':
+            return { text: 'Emailed a sign-in invite to a client', tone: 'good', group: 'changes' };
         default:
             return { text: x.action.replace(/_/g, ' '), tone: 'info', group: 'changes' };
     }

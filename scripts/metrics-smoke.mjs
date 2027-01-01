@@ -5,15 +5,17 @@ import assert from 'node:assert/strict';
 import { createApi } from '../server/api.js';
 import { loadEnvFiles } from '../server/env.js';
 import { hashPassword } from '../server/auth.js';
+import { techSignIn } from './tech-otp.mjs';
 import { createMailer } from '../server/mailer.js';
 import { createSignalHub } from '../server/signalhub.js';
 import { buildMetrics } from '../server/metrics.js';
 import { fileStore, openStore } from '../server/store.js';
 
-const env = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: 'test-secret-test-secret-test-secret' };
+const env = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: 'test-secret-test-secret-test-secret', VINNER_TECH_EMAIL: 'amit@example.com' };
 let clock = Date.now();
 const store = fileStore(null);
-const api = createApi({ store, env, log: { warn() {}, error() {} }, now: () => clock });
+const mails = [];
+const api = createApi({ store, env, log: { warn() {}, error() {} }, now: () => clock, sendMail: async (to, subject, html) => void mails.push({ to, subject, html }) });
 let n = 0;
 const call = (method, path, body, token, query) => api.handle({ method, path, body, query, headers: token ? { authorization: `Bearer ${token}` } : {}, ip: `ip-${n++}` });
 const login = (u, pw) => ({ username: u, salt: 's', hash: hashPassword('s', pw), version: 1, updatedAt: '' });
@@ -21,7 +23,7 @@ const ok = (name) => console.log(`  ok  ${name}`);
 const signIn = async (u, pw) => (await call('POST', '/api/auth/login', { username: u, password: pw })).body.token;
 
 const navin = await signIn('navin', env.VINNER_ADMIN_PASSWORD);
-const amit = await signIn('amit', env.VINNER_TECH_PASSWORD);
+const amit = await techSignIn(call, mails, { password: env.VINNER_TECH_PASSWORD });
 assert(navin && amit);
 assert.equal((await call('POST', '/api/auth/login', { username: 'navin', password: 'wrong-password' })).status, 401);
 const state = {

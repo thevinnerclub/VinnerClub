@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createApi } from '../server/api.js';
 import { hashPassword } from '../server/auth.js';
+import { techSignIn } from './tech-otp.mjs';
 import { fileStore } from '../server/store.js';
 
 const env = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: 'test-secret-test-secret-test-secret', VINNER_TECH_EMAIL: 'amit@example.com' };
@@ -28,7 +29,7 @@ const state = {
     templates: [], sessions: [], invoices: [], expenses: [], library: [], logs: [], weights: [], progression: {}, theme: {}, reports: {},
 };
 let navin = await signIn('navin', env.VINNER_ADMIN_PASSWORD);
-let amit = await signIn('amit', env.VINNER_TECH_PASSWORD);
+let amit = await techSignIn(call, mails, { password: env.VINNER_TECH_PASSWORD });
 assert(navin && amit);
 assert.equal((await call('POST', '/api/import', { state }, navin)).status, 200);
 
@@ -58,25 +59,26 @@ assert.equal((await call('POST', '/api/auth/password', { oldPassword: 'vinner123
 
 // Admin and tech overrides
 const navin2 = await signIn('navin', env.VINNER_ADMIN_PASSWORD);
-r = await call('POST', '/api/auth/password', { oldPassword: env.VINNER_ADMIN_PASSWORD, newPassword: 'NavinNew#2026' }, navin);
+r = await call('POST', '/api/auth/password', { oldPassword: env.VINNER_ADMIN_PASSWORD, newPassword: 'Coach#New2026' }, navin);
 assert.equal(r.status, 200);
 const navinNew = r.body.token;
 assert.equal((await call('POST', '/api/auth/login', { username: 'navin', password: env.VINNER_ADMIN_PASSWORD })).status, 401); ok('admin env password stops working after override');
-assert.equal((await call('POST', '/api/auth/login', { username: 'navin', password: 'NavinNew#2026' })).status, 200);
+assert.equal((await call('POST', '/api/auth/login', { username: 'navin', password: 'Coach#New2026' })).status, 200);
 assert.equal((await call('GET', '/api/auth/me', null, navin2)).status, 401); ok('other admin token dies');
 assert.equal((await call('GET', '/api/auth/me', null, navinNew)).status, 200);
 const rawAdmin = await store.getMeta('pw_admin');
-assert(rawAdmin && !rawAdmin.includes('NavinNew#2026') && JSON.parse(rawAdmin).hash); ok('stored pw_admin has no plaintext');
+assert(rawAdmin && !rawAdmin.includes('Coach#New2026') && JSON.parse(rawAdmin).hash); ok('stored pw_admin has no plaintext');
 navin = navinNew;
 
-const amit2 = await signIn('amit', env.VINNER_TECH_PASSWORD);
-r = await call('POST', '/api/auth/password', { oldPassword: env.VINNER_TECH_PASSWORD, newPassword: 'AmitNew#2026' }, amit);
+clock += 61e3; // the code email may be sent once a minute
+const amit2 = await techSignIn(call, mails, { password: env.VINNER_TECH_PASSWORD });
+r = await call('POST', '/api/auth/password', { oldPassword: env.VINNER_TECH_PASSWORD, newPassword: 'Tech#Pass-2026!' }, amit);
 assert.equal(r.status, 200);
 amit = r.body.token;
 assert.equal((await call('POST', '/api/auth/login', { username: 'amit', password: env.VINNER_TECH_PASSWORD })).status, 401);
 assert.equal((await call('GET', '/api/auth/me', null, amit2)).status, 401);
 assert.equal((await call('GET', '/api/auth/me', null, amit)).status, 200); ok('tech override works and signs out others');
-assert(!(await store.getMeta('pw_tech')).includes('AmitNew#2026'));
+assert(!(await store.getMeta('pw_tech')).includes('Tech#Pass-2026!'));
 
 // Forgotten password by email code
 const ask = (u, ip) => call('POST', '/api/auth/reset/request', { username: u }, null, ip);
@@ -142,5 +144,5 @@ const pt = await signIn('priya', 'NewPass#1234');
 const st = await call('GET', '/api/state', null, pt);
 assert(!JSON.stringify(st.body).match(/"hash":"[0-9a-f]{8,}/)); ok('/api/state to a client has no hashes');
 const audit = JSON.stringify(await store.auditList?.({}) ?? '');
-for (const s of ['NewPass#1234', 'NavinNew#2026', 'AmitNew#2026', gen, 'ResetByAmit#1']) assert(!audit.includes(s) && !JSON.stringify(mails).includes(s));
+for (const s of ['NewPass#1234', 'Coach#New2026', 'Tech#Pass-2026!', gen, 'ResetByAmit#1']) assert(!audit.includes(s) && !JSON.stringify(mails).includes(s));
 console.log('Auth smoke test passed');

@@ -202,6 +202,12 @@ password is lost, run `npm run db:reset-password -- admin` (or `tech`) to remove
 password again. Forgot-password codes are sent by email (needs SMTP; not tested live until `SMTP_PASS` is set). Navin's
 code goes to the coach email in Settings, Amit's to `VINNER_TECH_EMAIL`. Amit can also reset a client or Navin by hand.
 
+**Amit's sign-in needs `VINNER_TECH_EMAIL` and working `SMTP_*` settings.** After his password, a 6-digit code is emailed
+to that address on every sign-in, and his session lasts a fixed 1 day. Without the address or SMTP he cannot sign in, so set
+both before deploying. `VINNER_PUBLIC_URL` is also used for client invite links (Clients > Send invite link: a one-use link
+valid 72 hours, temporary password sent separately) and for the password-reset link. The `hx_visits` table (guest visits for
+Settings > Access) is created automatically when the server starts; `npm run db:setup` creates it too.
+
 Each admin has fixed powers; neither can change the other's access. On Settings > Team each edits only their own title.
 
 | Tab | Shows |

@@ -287,6 +287,41 @@ export const SETTINGS_INDEX: SettingEntry[] = [
         "kw": "name title rename"
     },
     {
+        "tab": "access",
+        "title": "People",
+        "sub": "Everyone who can sign in, when they were last active, and the device of their latest sign-in.",
+        "in": "",
+        "kw": "access users last active device login sign out everywhere activity revoke"
+    },
+    {
+        "tab": "access",
+        "title": "Guest visits",
+        "sub": "People who opened Vinner without signing in.",
+        "in": "",
+        "kw": "guests visitors traffic pages browsers retention"
+    },
+    {
+        "tab": "access",
+        "title": "Session length",
+        "sub": "How long someone stays signed in on a device. Default is 30 days.",
+        "in": "",
+        "kw": "session validity expiry stay signed in trainer clients hours days"
+    },
+    {
+        "tab": "access",
+        "title": "Navin's tabs",
+        "sub": "Choose which tabs Navin can open.",
+        "in": "",
+        "kw": "permissions hide tabs navin trainer switch"
+    },
+    {
+        "tab": "access",
+        "title": "Initial passwords",
+        "sub": "Set your own password, and the first password for Navin.",
+        "in": "",
+        "kw": "password generate reset amit navin first sign-in"
+    },
+    {
         "tab": "data",
         "title": "Data version and migrations",
         "sub": "",
