@@ -38,7 +38,7 @@ export const invoiceStatus = (i: Invoice): 'paid' | 'pending' | 'overdue' =>
 
 export const invoiceNumber = (state: AppState, inv: Invoice) => {
     const same = state.invoices.filter((x) => x.period === inv.period).sort((a, b) => a.clientId.localeCompare(b.clientId) || a.id.localeCompare(b.id));
-    return `HX-${inv.period.replace('-', '')}-${String(Math.max(0, same.findIndex((x) => x.id === inv.id)) + 1).padStart(2, '0')}`;
+    return `vinner-${inv.period.replace('-', '')}-${String(Math.max(0, same.findIndex((x) => x.id === inv.id)) + 1).padStart(2, '0')}`;
 };
 
 export const invoiceDoc = (state: AppState, colors: ThemeColors, inv: Invoice): DocSpec => {

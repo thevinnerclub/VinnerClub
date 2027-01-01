@@ -1,27 +1,27 @@
 // Polish layer: page transitions, the tab bar pill, live call extras, set logging, admin badges.
 export const plusCss = `
 /* Smooth scrolling on pages full of exercise animations */
-.hx-scrolling .card,.hx-scrolling .exmedia,.hx-scrolling .excard,.hx-scrolling .mpgexc,.hx-scrolling .achtile,.hx-scrolling .plcard,.hx-scrolling .exrow{pointer-events:none}
+.vinner-scrolling .card,.vinner-scrolling .exmedia,.vinner-scrolling .excard,.vinner-scrolling .mpgexc,.vinner-scrolling .achtile,.vinner-scrolling .plcard,.vinner-scrolling .exrow{pointer-events:none}
 .exmedia{contain:layout paint;transform:translateZ(0)}
 .exmedia video,.exmedia img{backface-visibility:hidden}
 .excards>.excard,.mpgex>.mpgexc{content-visibility:auto;contain-intrinsic-size:auto 110px}
 /* Page transitions (View Transitions where supported) */
-.main .page{view-transition-name:hxpage}
+.main .page{view-transition-name:vinnerpage}
 /* Only the page content animates. The screen behind it and the fixed bars (phone tab bar, header, Join bar,
    laptop menu) are taken out of the snapshot and shown live, so they never fade, double up or flicker. */
 ::view-transition-old(root){display:none}
 ::view-transition-new(root){animation:none}
-.tabbar{view-transition-name:hxtabbar}
-.mhead{view-transition-name:hxhead}
-.joinbar{view-transition-name:hxjoin}
-.side{view-transition-name:hxside}
-::view-transition-group(hxtabbar),::view-transition-group(hxhead),::view-transition-group(hxjoin),::view-transition-group(hxside){animation:none}
-::view-transition-old(hxtabbar),::view-transition-old(hxhead),::view-transition-old(hxjoin),::view-transition-old(hxside){display:none}
-::view-transition-new(hxtabbar),::view-transition-new(hxhead),::view-transition-new(hxjoin),::view-transition-new(hxside){animation:none}
-::view-transition-old(hxpage){animation:vtOut .22s ease both}
-::view-transition-new(hxpage){animation:vtIn .34s cubic-bezier(.2,.8,.2,1) both}
-html[data-navdir="back"]::view-transition-old(hxpage){animation-name:vtOutBack}
-html[data-navdir="back"]::view-transition-new(hxpage){animation-name:vtInBack}
+.tabbar{view-transition-name:vinnertabbar}
+.mhead{view-transition-name:vinnerhead}
+.joinbar{view-transition-name:vinnerjoin}
+.side{view-transition-name:vinnerside}
+::view-transition-group(vinnertabbar),::view-transition-group(vinnerhead),::view-transition-group(vinnerjoin),::view-transition-group(vinnerside){animation:none}
+::view-transition-old(vinnertabbar),::view-transition-old(vinnerhead),::view-transition-old(vinnerjoin),::view-transition-old(vinnerside){display:none}
+::view-transition-new(vinnertabbar),::view-transition-new(vinnerhead),::view-transition-new(vinnerjoin),::view-transition-new(vinnerside){animation:none}
+::view-transition-old(vinnerpage){animation:vtOut .22s ease both}
+::view-transition-new(vinnerpage){animation:vtIn .34s cubic-bezier(.2,.8,.2,1) both}
+html[data-navdir="back"]::view-transition-old(vinnerpage){animation-name:vtOutBack}
+html[data-navdir="back"]::view-transition-new(vinnerpage){animation-name:vtInBack}
 @keyframes vtOut{to{opacity:0;transform:translateX(-28px)}}
 @keyframes vtIn{from{opacity:0;transform:translateX(36px)}}
 @keyframes vtOutBack{to{opacity:0;transform:translateX(28px)}}
@@ -56,8 +56,8 @@ html[data-navdir="back"]::view-transition-new(hxpage){animation-name:vtInBack}
 /* Full screen: the stage fills the whole screen. Parents with a transform, filter or stacking context
    would trap a fixed element inside them (the bug: page, banner and side menu still showing), so they're
    neutralised while the stage is full. */
-html.hx-stagefull body *:has(.stage.isfull){transform:none!important;filter:none!important;backdrop-filter:none!important;animation:none!important;contain:none!important;will-change:auto!important;z-index:auto!important;isolation:auto!important;content-visibility:visible!important;view-transition-name:none!important}
-html.hx-stagefull .tabbar,html.hx-stagefull .mhead,html.hx-stagefull .side,html.hx-stagefull .sidenav{visibility:hidden}
+html.vinner-stagefull body *:has(.stage.isfull){transform:none!important;filter:none!important;backdrop-filter:none!important;animation:none!important;contain:none!important;will-change:auto!important;z-index:auto!important;isolation:auto!important;content-visibility:visible!important;view-transition-name:none!important}
+html.vinner-stagefull .tabbar,html.vinner-stagefull .mhead,html.vinner-stagefull .side,html.vinner-stagefull .sidenav{visibility:hidden}
 .stage.isfull{position:fixed;inset:0;z-index:60;border-radius:0;width:100vw;height:100vh;height:100dvh;margin:0;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 0%,#1A2340 0%,#0B1122 60%)}
 .stage.isfull .stagehead{flex:none;padding:12px 18px;font-size:14px;background:rgba(11,17,34,.6);border-bottom:1px solid rgba(255,255,255,.06)}
 .stagetitle{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -92,7 +92,7 @@ html.hx-stagefull .tabbar,html.hx-stagefull .mhead,html.hx-stagefull .side,html.
 }
 .stage.isfull .stagebar{flex:none;align-self:center;margin:0 0 16px;padding:10px 18px;border:1px solid rgba(255,255,255,.08);border-radius:22px;background:rgba(20,26,46,.82);backdrop-filter:blur(10px);box-shadow:0 12px 34px rgba(0,0,0,.4)}
 @media (max-width:760px){.stage.isfull .stagebody{padding:8px}.stage.isfull .stagebar{margin:0 8px 10px;border-radius:18px}.fsclock{display:none}}
-html.hx-stagefull,html.hx-stagefull body{overflow:hidden}
+html.vinner-stagefull,html.vinner-stagefull body{overflow:hidden}
 .stage.isfull .vgrid.few{max-width:calc((100dvh - 190px) * 16 / 9 * var(--cols, 1) / var(--rows, 1))}
 .kbdbtn{width:24px;height:24px;border-radius:7px;border:1px solid #3D454D;background:var(--night2);color:#C9D1D9;font:inherit;font-size:13px;font-weight:800;cursor:pointer;flex:none}
 .kbdbtn:hover{color:#fff;border-color:#8B949E}

@@ -3,7 +3,7 @@
 // workout card, full-width actions and stats rows that scroll sideways instead of wrapping.
 export const phoneCss = `
 /* Inside the phone apps: no "install the app" offers */
-.hx-app .install,.hx-app .hxgetapp{display:none!important}
+.vinner-app .install,.vinner-app .vinnergetapp{display:none!important}
 /* No exercise cards on phones (sign-in page) */
 @media (max-width:860px){.rclogin{display:none!important}}
 /* On short pages the one-column grid stretched its rows, so the phone header grew to fill the screen */

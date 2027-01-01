@@ -241,8 +241,8 @@ export const useSettingFocus = (root: RefObject<HTMLElement | null>, q: string, 
             }
             setHere(ranges.length);
             if (hl && H) {
-                if (ranges.length) hl.set('hx-setfind', new H(...ranges));
-                else hl.delete('hx-setfind');
+                if (ranges.length) hl.set('vinner-setfind', new H(...ranges));
+                else hl.delete('vinner-setfind');
             }
         };
         // The tab's content may still be loading: paint a few times, and again when it changes
@@ -255,7 +255,7 @@ export const useSettingFocus = (root: RefObject<HTMLElement | null>, q: string, 
         return () => {
             mo.disconnect();
             window.clearTimeout(timer);
-            highlights()?.delete('hx-setfind');
+            highlights()?.delete('vinner-setfind');
         };
     }, [q, tabKey, root]);
 
@@ -321,7 +321,7 @@ export const settingsSearchCss = `
 .setnores b{color:var(--ink);font-size:15px}
 .setfocusbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 9%,transparent);font-size:13.5px}
 .setfocusbar>span{flex:1;min-width:0}
-::highlight(hx-setfind){background-color:rgba(245,158,11,.38);color:inherit}
+::highlight(vinner-setfind){background-color:rgba(245,158,11,.38);color:inherit}
 @keyframes sethit{0%,60%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent);background-color:color-mix(in srgb,var(--accent) 8%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 .sethit{animation:sethit 2.4s ease-out;border-radius:12px}
 @media (max-width:760px){.setsearch{height:44px;margin-bottom:12px}.setsearchk{display:none}.setresg>header small{display:none}}

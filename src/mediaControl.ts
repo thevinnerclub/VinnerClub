@@ -1,6 +1,6 @@
 // Keeps pages with many exercise animations smooth:
 // - while the page scrolls, nothing new starts and running animations pause (they resume ~200 ms after
-//   scrolling stops); html gets .hx-scrolling so hover effects don't fire under the moving pointer
+//   scrolling stops); html gets .vinner-scrolling so hover effects don't fire under the moving pointer
 // - one shared IntersectionObserver tells each animation whether it is on screen
 // - at most a few animations play at once (fewer on phones); the rest show their still picture
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -13,13 +13,13 @@ const emit = () => subs.forEach((f) => f());
 const onScroll = () => {
     if (!scrolling) {
         scrolling = true;
-        document.documentElement.classList.add('hx-scrolling');
+        document.documentElement.classList.add('vinner-scrolling');
         emit();
     }
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
         scrolling = false;
-        document.documentElement.classList.remove('hx-scrolling');
+        document.documentElement.classList.remove('vinner-scrolling');
         emit();
     }, 200);
 };

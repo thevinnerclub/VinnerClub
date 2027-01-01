@@ -14,7 +14,7 @@ export const Splash = ({ onDone }: { onDone: () => void }) => {
     const [replay] = useState(() => typeof performance === 'undefined' || performance.now() < 900);
 
     useEffect(() => {
-        const reduce = document.documentElement.classList.contains('hx-nomotion') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const reduce = document.documentElement.classList.contains('vinner-nomotion') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         const show = reduce ? 150 : replay ? 1750 : 700;
         const t1 = window.setTimeout(() => setOut(true), show);
         const t2 = window.setTimeout(() => done.current(), show + 350);
@@ -30,7 +30,7 @@ export const Splash = ({ onDone }: { onDone: () => void }) => {
     };
 
     return (
-        <div className={`splash hxsplash${out ? ' out' : ''}`} role="status" aria-label="Loading Vinner" onClick={skip}>
+        <div className={`splash vinnersplash${out ? ' out' : ''}`} role="status" aria-label="Loading Vinner" onClick={skip}>
             <style>{splashCss}</style>
             <BrandIntro size={96} replay={replay} />
             <p className={replay ? 'play' : ''}>{quote}</p>
@@ -39,9 +39,9 @@ export const Splash = ({ onDone }: { onDone: () => void }) => {
 };
 
 const splashCss = `
-.hxsplash{background:radial-gradient(120% 80% at 50% 38%,#18244A 0%,#0B1122 62%)!important;gap:22px}
-.hxsplash p{color:#AFBAD0;font-size:14px;max-width:320px}
-.hxsplash p.play{animation:hxtIn .6s 1.3s ease-out both}
-.hxsplash.out{transition:opacity .35s ease,transform .35s ease;transform:scale(1.04)}
-.hx-nomotion .hxsplash p{animation:none}
+.vinnersplash{background:radial-gradient(120% 80% at 50% 38%,#18244A 0%,#0B1122 62%)!important;gap:22px}
+.vinnersplash p{color:#AFBAD0;font-size:14px;max-width:320px}
+.vinnersplash p.play{animation:vinnertIn .6s 1.3s ease-out both}
+.vinnersplash.out{transition:opacity .35s ease,transform .35s ease;transform:scale(1.04)}
+.vinner-nomotion .vinnersplash p{animation:none}
 `;

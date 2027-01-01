@@ -139,7 +139,7 @@ export const LiveStage = ({ live: liveAll }: { live: Session[] }) => {
         const onFs = () => {
             const on = mineFs.current && document.fullscreenElement === document.documentElement;
             if (!on) mineFs.current = false;
-            document.documentElement.classList.toggle('hx-stagefull', on);
+            document.documentElement.classList.toggle('vinner-stagefull', on);
             setFull(on);
         };
         window.addEventListener('keydown', onKey);
@@ -147,7 +147,7 @@ export const LiveStage = ({ live: liveAll }: { live: Session[] }) => {
         return () => {
             window.removeEventListener('keydown', onKey);
             document.removeEventListener('fullscreenchange', onFs);
-            document.documentElement.classList.remove('hx-stagefull');
+            document.documentElement.classList.remove('vinner-stagefull');
             if (mineFs.current && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); // leaving the page
             mineFs.current = false;
         };

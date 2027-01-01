@@ -120,9 +120,6 @@ export function createAppBuilds({ store, env = {}, log = console, fetch: f = glo
     };
     const settings = async () => {
         const s = { ...DEFAULT_APP, url: String(env.VINNER_PUBLIC_URL || '').replace(/\/+$/, ''), ...(await readJson('app_settings', {})) };
-        // Saved before Vinner became Vinner (the apps were never published under the old id)
-        if (s.name === 'Hybrix') s.name = DEFAULT_APP.name;
-        if (s.appId === 'fit.hybrix.app' && !s.published) s.appId = DEFAULT_APP.appId;
         return s;
     };
     const saveSettings = (s) => store.setMeta('app_settings', JSON.stringify(s));

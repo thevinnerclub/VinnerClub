@@ -38,10 +38,10 @@ export const GetTheApp = ({ compact, title = true }: { compact?: boolean; title?
     const showIos = !!apps.ios && !isAndroid();
     if (!showAndroid && !showIos) return null;
     return (
-        <div className={`hxgetapp${compact ? ' compact' : ''}`}>
+        <div className={`vinnergetapp${compact ? ' compact' : ''}`}>
             <style>{getAppCss}</style>
             {title && <b>Get the Vinner app</b>}
-            <div className="hxgetbtns">
+            <div className="vinnergetbtns">
                 {showAndroid && apps.android && (
                     <a className="btn primary" href={`${API_URL || window.location.origin}${apps.android.url}`} rel="noopener">
                         <Icon name="download" size={15} /> Android app
@@ -56,17 +56,17 @@ export const GetTheApp = ({ compact, title = true }: { compact?: boolean; title?
                     </a>
                 )}
             </div>
-            {showAndroid && !compact && <small className="hxgetnote">On Android, allow your browser to install apps when it asks. It opens Vinner full screen, with the same sign-in.</small>}
+            {showAndroid && !compact && <small className="vinnergetnote">On Android, allow your browser to install apps when it asks. It opens Vinner full screen, with the same sign-in.</small>}
         </div>
     );
 };
 
 const getAppCss = `
-.hxgetapp{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center}
-.hxgetapp.compact{align-items:flex-start;text-align:left}
-.hxgetapp>b{font-size:14px}
-.hxgetbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.hxgetbtns .btn{gap:6px}
-.hxgetbtns small{font-weight:500;opacity:.75;font-size:11.5px}
-.hxgetnote{font-size:12px;opacity:.75;max-width:360px}
+.vinnergetapp{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center}
+.vinnergetapp.compact{align-items:flex-start;text-align:left}
+.vinnergetapp>b{font-size:14px}
+.vinnergetbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.vinnergetbtns .btn{gap:6px}
+.vinnergetbtns small{font-weight:500;opacity:.75;font-size:11.5px}
+.vinnergetnote{font-size:12px;opacity:.75;max-width:360px}
 `;

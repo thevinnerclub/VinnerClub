@@ -19,7 +19,7 @@ export interface CardClip {
 
 const reducedMotion = () => {
     try {
-        return (document.documentElement.classList.contains('hx-nomotion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        return (document.documentElement.classList.contains('vinner-nomotion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     } catch {
         return false;
     }

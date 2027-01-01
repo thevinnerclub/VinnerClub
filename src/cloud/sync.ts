@@ -66,6 +66,8 @@ interface Opts {
     set: (fn: (s: AppState) => AppState) => void;
     onStatus: (i: Partial<SyncInfo>) => void;
     onAuthLost: () => void;
+    /** The server wants a new password first: stop syncing without signing out. */
+    onForce?: () => void;
 }
 
 export class CloudSync {
@@ -203,6 +205,11 @@ export class CloudSync {
         if (err.status === 401) {
             this.stop();
             this.o.onAuthLost();
+            return;
+        }
+        if (err.code === 'password_change_required') {
+            this.stop();
+            this.o.onForce?.();
             return;
         }
         this.failures = Math.min(this.failures + 1, 4);

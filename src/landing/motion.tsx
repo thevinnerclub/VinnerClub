@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 const reduced = () => {
     try {
-        return (document.documentElement.classList.contains('hx-nomotion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        return (document.documentElement.classList.contains('vinner-nomotion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     } catch {
         return false;
     }

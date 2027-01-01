@@ -330,5 +330,5 @@ const sdCss = `
 .sdconn li{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-left:4px solid;border-radius:4px;background:var(--surface);font-size:13.5px}
 .sdconn li.dim{opacity:.35}
 @media (prefers-reduced-motion:reduce){.sdedge.lit{animation:none}}
-.hx-nomotion .sdedge.lit{animation:none}
+.vinner-nomotion .sdedge.lit{animation:none}
 `;

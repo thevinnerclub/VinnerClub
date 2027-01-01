@@ -14,7 +14,7 @@ p{color:#C9D1D9;max-width:320px;margin:0 auto 20px}button{background:#C2410C;col
 //   worker cache can't serve). The old GIF cache is removed on update.
 // - the page itself: always from the network, with the last copy (or an offline page) when there is none
 // Data (/api) and calls (/signal) are never cached.
-const VERSION = 'hx-v4';
+const VERSION = 'vinner-v5';
 const SHELL = `${VERSION}-shell`;
 const MEDIA = `${VERSION}-media`;
 const KEEP = [SHELL, MEDIA];

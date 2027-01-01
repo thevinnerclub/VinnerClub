@@ -11,11 +11,11 @@ interface CapWindow {
 }
 const w = () => (typeof window === 'undefined' ? ({} as CapWindow) : (window as unknown as CapWindow));
 
-export const isNativeApp = () => !!w().Capacitor?.isNativePlatform?.() || (typeof navigator !== 'undefined' && /(?:Vinner|Hybrix)App\//.test(navigator.userAgent));
+export const isNativeApp = () => !!w().Capacitor?.isNativePlatform?.() || (typeof navigator !== 'undefined' && /VinnerApp\//.test(navigator.userAgent));
 export const appPlatform = (): 'android' | 'ios' | 'web' => {
     const p = w().Capacitor?.getPlatform?.();
     if (p === 'android' || p === 'ios') return p;
-    if (typeof navigator !== 'undefined' && /(?:Vinner|Hybrix)App\/[^(]*\((android|ios)\)/.test(navigator.userAgent)) return /\(ios\)/.test(navigator.userAgent) ? 'ios' : 'android';
+    if (typeof navigator !== 'undefined' && /VinnerApp\/[^(]*\((android|ios)\)/.test(navigator.userAgent)) return /\(ios\)/.test(navigator.userAgent) ? 'ios' : 'android';
     return 'web';
 };
 
@@ -40,7 +40,7 @@ export const nativeSaveFile = async (blob: Blob, name: string, text?: string) =>
 /** Called once at start: marks the page and lets downloads go through the share sheet. */
 export const installNativeHooks = () => {
     if (!isNativeApp()) return;
-    document.documentElement.classList.add('hx-app', `hx-app-${appPlatform()}`);
+    document.documentElement.classList.add('vinner-app', `vinner-app-${appPlatform()}`);
     w().vinnerNative = { saveFile: nativeSaveFile };
 };
 

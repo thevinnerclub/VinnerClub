@@ -130,9 +130,9 @@ export const logoSvg = (id, ctx = {}) => {
         case 'stacked':
             return svg(1200, 1200, d + `<rect width="1200" height="1200" fill="url(#${k}bg)"/><rect width="1200" height="1200" fill="url(#${k}glow)"/>` + mark(k, 360, 190, 480, { edge: true }) + wm(k, 560, 860, 200, '#FFFFFF', 'middle') + T(600, 950, 34, TAG, { weight: 700, fill: '#8FA0C4', ls: 8, anchor: 'middle' }));
         case 'cover': {
-            const hx = [hexOutline(1380, 140, 260, ORANGE, 3, 0.22), hexOutline(1560, 520, 200, '#FFFFFF', 2, 0.08), hexOutline(1180, 600, 140, ORANGE, 2, 0.14)].join('');
+            const vinner = [hexOutline(1380, 140, 260, ORANGE, 3, 0.22), hexOutline(1560, 520, 200, '#FFFFFF', 2, 0.08), hexOutline(1180, 600, 140, ORANGE, 2, 0.14)].join('');
             const who = [ctx.coach && `Coach ${ctx.coach}`, ctx.location].filter(Boolean).join(' · ');
-            return svg(1640, 624, d + `<rect width="1640" height="624" fill="url(#${k}bg)"/><rect width="1640" height="624" fill="url(#${k}glow)"/>` + hx + mark(k, 120, 172, 280) + wm(k, 440, 330, 150, '#FFFFFF') + T(450, 395, 30, TAG, { weight: 700, fill: '#8FA0C4', ls: 7 }) + (who ? T(450, 455, 30, who, { weight: 600, fill: '#FFFFFF', opacity: 0.85 }) : ''));
+            return svg(1640, 624, d + `<rect width="1640" height="624" fill="url(#${k}bg)"/><rect width="1640" height="624" fill="url(#${k}glow)"/>` + vinner + mark(k, 120, 172, 280) + wm(k, 440, 330, 150, '#FFFFFF') + T(450, 395, 30, TAG, { weight: 700, fill: '#8FA0C4', ls: 7 }) + (who ? T(450, 455, 30, who, { weight: 600, fill: '#FFFFFF', opacity: 0.85 }) : ''));
         }
         case 'invoice': {
             const right = [ctx.coach, [ctx.phone, ctx.email].filter(Boolean).join('  ·  '), ctx.location].filter(Boolean);

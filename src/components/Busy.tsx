@@ -137,7 +137,7 @@ export const GlobalBusy = () => {
 .gchip{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;max-width:min(92vw,420px);padding:8px 14px 8px 10px;border-radius:99px;background:#0B1122;color:#E8EDF3;font:13px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none}
 .gchip.bad{background:#7F1D1D;border-radius:14px;padding:10px 14px}
 @media (prefers-reduced-motion:reduce){.gbar i{animation:none;width:100%;opacity:.7}}
-.hx-nomotion .gbar i{animation:none;width:100%;opacity:.7}
+.vinner-nomotion .gbar i{animation:none;width:100%;opacity:.7}
 `;
 /** Full-screen loader for lazy-loaded screens (Suspense fallback). */
 export const FullLoader = ({ label = 'Loading', delay = 0 }: { label?: string; delay?: number }) => {

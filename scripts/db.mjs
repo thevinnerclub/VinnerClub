@@ -4,7 +4,7 @@
 //   npm run db:backup   save everything to backups/vinner-<date>.json (same format as the app's import)
 //   npm run db:access   mark existing clients without an `access` field as verified (idempotent)
 //   npm run db:reset-password -- <admin|tech>   remove a password changed in the app, so the env password works again
-// Reads DATABASE_URL from .env.local / .env. Without it, uses the local file data/hybrix-db.json.
+// Reads DATABASE_URL from .env.local / .env. Without it, uses the local file data/Vinner-db.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnvFiles } from '../server/env.js';
@@ -13,7 +13,7 @@ import { openStore } from '../server/store.js';
 
 loadEnvFiles();
 const cmd = process.argv[2] ?? 'check';
-const where = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'data/hybrix-db.json (no DATABASE_URL set)';
+const where = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'data/Vinner-db.json (no DATABASE_URL set)';
 console.log(`Database: ${where}`);
 const store = await openStore(process.env);
 try {
@@ -46,7 +46,7 @@ try {
             console.log(`  ${t.padEnd(16)} ${(await rows(`select count(*)::int as n from ${t}`))[0].n}`);
         }
         console.log('Indexes:');
-        for (const x of await rows("select indexname from pg_indexes where schemaname = current_schema() and tablename like 'hx\_%' order by tablename, indexname")) console.log(`  ${x.indexname}`);
+        for (const x of await rows("select indexname from pg_indexes where schemaname = current_schema() and tablename like 'VINNER\_%' order by tablename, indexname")) console.log(`  ${x.indexname}`);
         console.log('Activity log rows by action (last 30 days):');
         const acts = await rows("select action, count(*)::int as n from hx_audit where at >= now() - interval '30 days' group by action order by n desc, action");
         if (!acts.length) console.log('  none');

@@ -55,7 +55,7 @@ button{font:inherit}
 @keyframes busyShim{from{background-position:100% 0}to{background-position:-100% 0}}
 .busyinline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.busyrows i{animation:none}}
-.hx-nomotion .busyrows i{animation:none}
+.vinner-nomotion .busyrows i{animation:none}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field label{font-size:12.5px;color:var(--muted);font-weight:500}
 .input{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;min-width:0;width:100%}
@@ -77,16 +77,16 @@ tr.click{cursor:pointer}tr.click:hover td{background:#FBFAF7}
 .avatarbtn{display:inline-flex;border-radius:50%;cursor:zoom-in;flex:none}
 .avatarbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .avatarbtn:hover .avatar{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
-.hxlight{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:rgba(6,9,20,.82);backdrop-filter:blur(6px);animation:hxlIn .18s ease-out}
-.hxlightin{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;max-width:min(92vw,520px)}
-.hxlightin img{width:min(80vw,440px);height:min(80vw,440px);object-fit:cover;border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.5);background:#111}
-.hxlightin>b{color:#fff;font-size:17px}
-.hxlightx{position:absolute;top:-6px;right:-6px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
-.hxlightx:hover{background:rgba(255,255,255,.24)}
-.hxlightacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.hxlightacts .btn:not(.primary):not(.danger){background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#fff}
-.hxlightacts small{flex-basis:100%;text-align:center;color:#C9D3E6;font-size:13px}
-@keyframes hxlIn{from{opacity:0}}
+.vinnerlight{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:rgba(6,9,20,.82);backdrop-filter:blur(6px);animation:vinnerlIn .18s ease-out}
+.vinnerlightin{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;max-width:min(92vw,520px)}
+.vinnerlightin img{width:min(80vw,440px);height:min(80vw,440px);object-fit:cover;border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.5);background:#111}
+.vinnerlightin>b{color:#fff;font-size:17px}
+.vinnerlightx{position:absolute;top:-6px;right:-6px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+.vinnerlightx:hover{background:rgba(255,255,255,.24)}
+.vinnerlightacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.vinnerlightacts .btn:not(.primary):not(.danger){background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#fff}
+.vinnerlightacts small{flex-basis:100%;text-align:center;color:#C9D3E6;font-size:13px}
+@keyframes vinnerlIn{from{opacity:0}}
 .avatar>img{width:100%;height:100%;object-fit:cover;display:block}
 .livedot{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block;animation:pulse 1.6s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
@@ -248,14 +248,14 @@ export const PhotoLightbox = ({ src, name, onClose, children }: { src: string; n
         return () => window.removeEventListener('keydown', f);
     }, [onClose]);
     return createPortal(
-        <div className="hxlight" role="dialog" aria-label={`${name} photo`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-            <div className="hxlightin">
-                <button className="hxlightx" onClick={onClose} aria-label="Close">
+        <div className="vinnerlight" role="dialog" aria-label={`${name} photo`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+            <div className="vinnerlightin">
+                <button className="vinnerlightx" onClick={onClose} aria-label="Close">
                     <Icon name="x" size={18} />
                 </button>
                 <img src={src} alt={name} draggable={false} />
                 <b>{name}</b>
-                {children && <div className="hxlightacts">{children}</div>}
+                {children && <div className="vinnerlightacts">{children}</div>}
             </div>
         </div>,
         document.body,

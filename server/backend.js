@@ -1,10 +1,8 @@
 // Opens the database once and serves the API. Shared by `npm start` and the Vite dev server.
 import { createApi, nodeHandler } from './api.js';
 import { openStore } from './store.js';
-import { aliasLegacyEnv } from './env.js';
 
 export function backend(env = process.env) {
-    aliasLegacyEnv(env);
     let ready = null;
     let handler = null;
     const getApi = () => {

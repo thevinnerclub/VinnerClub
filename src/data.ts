@@ -808,8 +808,8 @@ const seedTrainer = (): Trainer => ({
         { id: 'cf-3', name: 'First aid and CPR', issuer: 'Indian Red Cross Society', year: '2025' },
     ],
     socials: [
-        { id: 'sl-1', label: 'Instagram', url: 'https://instagram.com/navin.hybrix' },
-        { id: 'sl-2', label: 'YouTube', url: 'https://youtube.com/@hybrixfit' },
+        { id: 'sl-1', label: 'Instagram', url: 'https://instagram.com/navin.vinner' },
+        { id: 'sl-2', label: 'YouTube', url: 'https://youtube.com/@vinnerfit' },
         { id: 'sl-3', label: 'Website', url: 'https://vinner.club' },
     ],
 });
@@ -926,7 +926,7 @@ export const migrateState = (raw: unknown): AppState | null => {
                 ...fresh,
                 ...s.trainer,
                 name: !oldName || oldName === 'Amit Kumar' ? fresh.name : oldName,
-                email: s.trainer.email === 'coach@hybrix.fit' ? fresh.email : s.trainer.email,
+                email: s.trainer.email === 'coach@vinner.club' ? fresh.email : s.trainer.email,
             },
             clients: s.clients.map((c) => ({ ...c, address: c.address ?? '', emailPrefs: c.emailPrefs ?? defaultEmailPrefs() })),
         };
@@ -974,17 +974,7 @@ export const migrateState = (raw: unknown): AppState | null => {
     if (s.version === 20) s = { ...s, version: 21, notify: { ...DEFAULT_NOTIFY, ...(s.notify ?? {}) } };
     if (s.version === 21) s = { ...dropDemo(s), version: 22 };
     if (s.version === 22) s = { ...dropDemo(s, true), version: 23 };
-    // Hybrix is now Vinner (vinner.club): move the old placeholder email and web links over
-    if (s.version === 23) {
-        const fix = (v?: string) => (typeof v === 'string' ? v.replace(/\bhybrix\.fit\b/gi, 'vinner.club') : v);
-        const t = s.trainer as Trainer & { socials?: Array<{ url: string }> };
-        s = {
-            ...s,
-            version: 24,
-            trainer: { ...t, email: fix(t.email) ?? t.email, ...(Array.isArray(t.socials) ? { socials: t.socials.map((x) => ({ ...x, url: fix(x.url) ?? x.url })) } : {}) },
-            ...(s.promo ? { promo: { ...s.promo, siteUrl: fix(s.promo.siteUrl) } } : {}),
-        } as AppState;
-    }
+    if (s.version === 23) s = { ...s, version: 24 };
     if (s.version !== STATE_VERSION) return null;
     // Recordings were removed: drop any old recording links from saved data
     return { ...s, sessions: s.sessions.map(({ recordingUrl: _drop, ...x }: Session & { recordingUrl?: string }) => x) };

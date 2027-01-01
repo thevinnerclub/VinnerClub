@@ -32,7 +32,7 @@ const monthName = (p) => {
 };
 export const invoiceNumberOf = (invoices, inv) => {
     const same = invoices.filter((x) => x.period === inv.period).sort((a, b) => String(a.clientId).localeCompare(String(b.clientId)) || String(a.id).localeCompare(String(b.id)));
-    return `HX-${String(inv.period).replace('-', '')}-${String(Math.max(0, same.findIndex((x) => x.id === inv.id)) + 1).padStart(2, '0')}`;
+    return `vinner-${String(inv.period).replace('-', '')}-${String(Math.max(0, same.findIndex((x) => x.id === inv.id)) + 1).padStart(2, '0')}`;
 };
 
 /** The email around every message: dark header, white card, one button. */

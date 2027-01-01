@@ -25,7 +25,7 @@ await build({
 });
 const { buildSeed } = await import(pathToFileURL(out).href);
 const records = stateToRecords(buildSeed());
-console.log(`Database: ${process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'data/hybrix-db.json (no DATABASE_URL set)'}`);
+console.log(`Database: ${process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'data/Vinner-db.json (no DATABASE_URL set)'}`);
 const store = await openStore(process.env);
 try {
     const have = await store.all();

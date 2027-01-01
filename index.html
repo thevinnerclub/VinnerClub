@@ -17,37 +17,37 @@
     <title>Vinner Training Portal</title>
     <style>
       html,body{margin:0;background:#0B1122}
-      .hxboot{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(120% 80% at 50% 38%,#18244A 0%,#0B1122 62%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-      .hxboot>div{display:flex;flex-direction:column;align-items:center;gap:12px}
-      .hxw{display:flex;font-size:42px;font-style:italic;font-weight:850;letter-spacing:-.035em;line-height:1;color:#fff}
-      .hxw span{display:inline-block;animation:hxwIn .55s cubic-bezier(.2,1.25,.4,1) both}
-      .hxw span:last-child{background:linear-gradient(90deg,#FF4A1C,#FFB224);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.08em}
-      .hxt{font-size:11px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:#8FA0C4;animation:hxtIn .6s 1.15s ease-out both}
-      .hxl{overflow:visible}
-      .hxl .hx-plate{transform-box:view-box;transform-origin:32px 32px;animation:hxlPop .55s cubic-bezier(.3,1.45,.5,1) both}
-      .hxl .hx-edge{stroke-dasharray:100;animation:hxlDraw .9s .1s ease-out both}
-      .hxl .hx-bar{transform-box:fill-box;transform-origin:50% 100%}
-      .hxl .hx-b1{animation:hxlRise .45s .3s cubic-bezier(.2,1.35,.4,1) both}
-      .hxl .hx-bolt{transform-box:fill-box;transform-origin:20% 100%;animation:hxlSwipe .38s .68s cubic-bezier(.7,0,.2,1) both}
-      .hxl .hx-shine{opacity:0;animation:hxlShine .7s 1.02s ease-in-out both,hxlShineLoop 2.6s 2.4s ease-in-out infinite}
-      .hxl .hx-ring{opacity:0;stroke-dasharray:15 85;animation:hxlRingIn .35s 1.15s both,hxlOrbit 1.25s 1.15s linear infinite}
-      @keyframes hxlPop{from{transform:scale(.35) rotate(-40deg);opacity:0}}
-      @keyframes hxlDraw{from{stroke-dashoffset:100;stroke-opacity:.6}}
-      @keyframes hxlRise{from{transform:scaleY(0)}}
-      @keyframes hxlSwipe{from{transform:scale(.1);opacity:0}}
-      @keyframes hxlShine{0%{transform:translateX(0);opacity:0}25%{opacity:.85}100%{transform:translateX(36px);opacity:0}}
-      @keyframes hxlShineLoop{0%{transform:translateX(0);opacity:0}8%{opacity:.75}28%{transform:translateX(36px);opacity:0}100%{transform:translateX(36px);opacity:0}}
-      @keyframes hxlRingIn{from{opacity:0}to{opacity:1}}
-      @keyframes hxlOrbit{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
-      @keyframes hxwIn{from{transform:translateY(70%) skewX(-8deg);opacity:0;filter:blur(5px)}}
-      @keyframes hxtIn{from{opacity:0;letter-spacing:.6em}}
-      @media (prefers-reduced-motion:reduce){.hxboot *{animation:none!important}.hxl .hx-ring{opacity:0}}
+      .vinnerboot{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(120% 80% at 50% 38%,#18244A 0%,#0B1122 62%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+      .vinnerboot>div{display:flex;flex-direction:column;align-items:center;gap:12px}
+      .vinnerw{display:flex;font-size:42px;font-style:italic;font-weight:850;letter-spacing:-.035em;line-height:1;color:#fff}
+      .vinnerw span{display:inline-block;animation:vinnerwIn .55s cubic-bezier(.2,1.25,.4,1) both}
+      .vinnerw span:last-child{background:linear-gradient(90deg,#FF4A1C,#FFB224);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.08em}
+      .vinnert{font-size:11px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:#8FA0C4;animation:vinnertIn .6s 1.15s ease-out both}
+      .vinnerl{overflow:visible}
+      .vinnerl .vinner-plate{transform-box:view-box;transform-origin:32px 32px;animation:vinnerlPop .55s cubic-bezier(.3,1.45,.5,1) both}
+      .vinnerl .vinner-edge{stroke-dasharray:100;animation:vinnerlDraw .9s .1s ease-out both}
+      .vinnerl .vinner-bar{transform-box:fill-box;transform-origin:50% 100%}
+      .vinnerl .vinner-b1{animation:vinnerlRise .45s .3s cubic-bezier(.2,1.35,.4,1) both}
+      .vinnerl .vinner-bolt{transform-box:fill-box;transform-origin:20% 100%;animation:vinnerlSwipe .38s .68s cubic-bezier(.7,0,.2,1) both}
+      .vinnerl .vinner-shine{opacity:0;animation:vinnerlShine .7s 1.02s ease-in-out both,vinnerlShineLoop 2.6s 2.4s ease-in-out infinite}
+      .vinnerl .vinner-ring{opacity:0;stroke-dasharray:15 85;animation:vinnerlRingIn .35s 1.15s both,vinnerlOrbit 1.25s 1.15s linear infinite}
+      @keyframes vinnerlPop{from{transform:scale(.35) rotate(-40deg);opacity:0}}
+      @keyframes vinnerlDraw{from{stroke-dashoffset:100;stroke-opacity:.6}}
+      @keyframes vinnerlRise{from{transform:scaleY(0)}}
+      @keyframes vinnerlSwipe{from{transform:scale(.1);opacity:0}}
+      @keyframes vinnerlShine{0%{transform:translateX(0);opacity:0}25%{opacity:.85}100%{transform:translateX(36px);opacity:0}}
+      @keyframes vinnerlShineLoop{0%{transform:translateX(0);opacity:0}8%{opacity:.75}28%{transform:translateX(36px);opacity:0}100%{transform:translateX(36px);opacity:0}}
+      @keyframes vinnerlRingIn{from{opacity:0}to{opacity:1}}
+      @keyframes vinnerlOrbit{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
+      @keyframes vinnerwIn{from{transform:translateY(70%) skewX(-8deg);opacity:0;filter:blur(5px)}}
+      @keyframes vinnertIn{from{opacity:0;letter-spacing:.6em}}
+      @media (prefers-reduced-motion:reduce){.vinnerboot *{animation:none!important}.vinnerl .vinner-ring{opacity:0}}
     </style>
   </head>
   <body>
-    <div id="root"><div class="hxboot" role="status" aria-label="Loading Vinner"><div>
-      <svg class="hxl" width="96" height="96" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="hbp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22325F"/><stop offset="1" stop-color="#0A0F1F"/></linearGradient><linearGradient id="hbb" x1="28" y1="48" x2="50" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FF4A1C"/><stop offset="1" stop-color="#FFB224"/></linearGradient><linearGradient id="hbw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#D3DCEE"/></linearGradient><clipPath id="hbc"><path d="M41.5 15H51L36.6 47H27.4Z"/></clipPath></defs><path class="hx-ring" d="M63.5 32 47.75 59.28H16.25L0.5 32 16.25 4.72H47.75Z" pathLength="100" fill="none" stroke="url(#hbb)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><g class="hx-plate"><path d="M59 32 45.5 55.38H18.5L5 32 18.5 8.62H45.5Z" fill="url(#hbp)" stroke="url(#hbp)" stroke-width="5" stroke-linejoin="round"/><path class="hx-edge" d="M59 32 45.5 55.38H18.5L5 32 18.5 8.62H45.5Z" pathLength="100" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1.1" stroke-linejoin="round"/></g><g transform="matrix(1 0 -0.176 1 5.632 0)"><path class="hx-bar hx-b1" d="M14 17H23.5L36.6 47H27.4Z" fill="url(#hbw)" stroke="url(#hbw)" stroke-width="1.4" stroke-linejoin="round"/><g class="hx-bolt"><path d="M41.5 15H51L36.6 47H27.4Z" fill="none" stroke="#0B1122" stroke-width="3.2" stroke-linejoin="round"/><path d="M41.5 15H51L36.6 47H27.4Z" fill="url(#hbb)" stroke="url(#hbb)" stroke-width="1.2" stroke-linejoin="round"/><g clip-path="url(#hbc)"><path class="hx-shine" d="M14 50 26 12H31L19 50Z" fill="#fff"/></g></g></g></svg>
-      <div class="hxw" aria-hidden="true"><span style="animation-delay:0.78s">V</span><span style="animation-delay:0.83s">i</span><span style="animation-delay:0.88s">n</span><span style="animation-delay:0.93s">n</span><span style="animation-delay:0.98s">e</span><span style="animation-delay:1.03s">r</span></div><div class="hxt">Strength · Conditioning · Hybrid</div></div></div></div>
+    <div id="root"><div class="vinnerboot" role="status" aria-label="Loading Vinner"><div>
+      <svg class="vinnerl" width="96" height="96" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="hbp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22325F"/><stop offset="1" stop-color="#0A0F1F"/></linearGradient><linearGradient id="hbb" x1="28" y1="48" x2="50" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FF4A1C"/><stop offset="1" stop-color="#FFB224"/></linearGradient><linearGradient id="hbw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#D3DCEE"/></linearGradient><clipPath id="hbc"><path d="M41.5 15H51L36.6 47H27.4Z"/></clipPath></defs><path class="vinner-ring" d="M63.5 32 47.75 59.28H16.25L0.5 32 16.25 4.72H47.75Z" pathLength="100" fill="none" stroke="url(#hbb)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><g class="vinner-plate"><path d="M59 32 45.5 55.38H18.5L5 32 18.5 8.62H45.5Z" fill="url(#hbp)" stroke="url(#hbp)" stroke-width="5" stroke-linejoin="round"/><path class="vinner-edge" d="M59 32 45.5 55.38H18.5L5 32 18.5 8.62H45.5Z" pathLength="100" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1.1" stroke-linejoin="round"/></g><g transform="matrix(1 0 -0.176 1 5.632 0)"><path class="vinner-bar vinner-b1" d="M14 17H23.5L36.6 47H27.4Z" fill="url(#hbw)" stroke="url(#hbw)" stroke-width="1.4" stroke-linejoin="round"/><g class="vinner-bolt"><path d="M41.5 15H51L36.6 47H27.4Z" fill="none" stroke="#0B1122" stroke-width="3.2" stroke-linejoin="round"/><path d="M41.5 15H51L36.6 47H27.4Z" fill="url(#hbb)" stroke="url(#hbb)" stroke-width="1.2" stroke-linejoin="round"/><g clip-path="url(#hbc)"><path class="vinner-shine" d="M14 50 26 12H31L19 50Z" fill="#fff"/></g></g></g></svg>
+      <div class="vinnerw" aria-hidden="true"><span style="animation-delay:0.78s">V</span><span style="animation-delay:0.83s">i</span><span style="animation-delay:0.88s">n</span><span style="animation-delay:0.93s">n</span><span style="animation-delay:0.98s">e</span><span style="animation-delay:1.03s">r</span></div><div class="vinnert">Strength · Conditioning · Hybrid</div></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
