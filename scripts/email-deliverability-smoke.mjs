@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import nodemailer from 'nodemailer';
-import { documentEmail, inviteEmail, resetEmail, techOtpEmail, verifyEmail } from '../server/authmail.js';
+import { apkEmail, documentEmail, inviteEmail, resetEmail, techOtpEmail, verifyEmail } from '../server/authmail.js';
 import { htmlToText } from '../server/emailText.js';
 import { createMailer } from '../server/mailer.js';
 import { createSmtp } from '../server/smtp.js';
@@ -33,6 +33,8 @@ add('document-invoice', { ...doc, subject: 'Invoice vinner-202603-01 – Vinner 
 const doc2 = documentEmail({ name: 'Priya Shah', coach: 'Navin', title: 'Training schedule', message: 'Hi Priya,\n\nHere is your schedule for next week.\n\nNavin', filename: 'Vinner-schedule.pdf', kb: 3, base: BASE });
 add('document-with-message', { ...doc2, subject: 'Training schedule for Priya' }, [{ filename: 'Vinner-schedule.pdf', type: 'application/pdf', data: pdf }]);
 
+add('apk-ready', apkEmail({ name: 'Vinner', version: '1.0.0', build: 7, commit: '3f2a9c1d8b7e6f5a4c3b2a1908f7e6d5c4b3a291', builtAt: '2026-03-01T09:12:00Z', size: 6291656, signing: 'debug', link: `/api/apps/file?t=abc.def`, base: BASE }));
+add('apk-ready-signed', apkEmail({ name: 'Vinner', version: '1.2.0', build: 12, commit: 'abcdef1234567', builtAt: '2026-03-05T04:00:00Z', size: 24117248, signing: 'signed', link: `/api/apps/file?t=abc.def`, base: BASE }));
 // The automatic emails, driven through the real mailer with an in-memory store and a capturing Gmail stand-in.
 const NOW = Date.parse('2026-03-10T10:30:00Z');
 const day = (n) => new Date(NOW + n * 864e5).toISOString().slice(0, 10);

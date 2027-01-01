@@ -64,7 +64,7 @@ import { ACTION_GROUPS, buildInsights, describe, whoOf } from './activity.js';
 import { createSecurity } from './security.js';
 import { createGcal, emailVerified, unitKeyOf } from './gcal.js';
 import { createMailer } from './mailer.js';
-import { documentEmail, inviteEmail, resetEmail, techOtpEmail, verifyEmail } from './authmail.js';
+import { apkEmail, documentEmail, inviteEmail, resetEmail, techOtpEmail, verifyEmail } from './authmail.js';
 import { accessStatus, initialAccess, isGmail, publicAccess, requireVerified } from './access.js';
 import { turnProvider } from './turn.js';
 import { COLLECTIONS, SETTINGS, stable, stateToRecords, validKind } from './records.js';
@@ -214,6 +214,40 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         return true;
     };
     const mail = sendMail ?? ((to, subject, html, text, attachments) => gcal.sendMail(to, subject, html, attachments, text));
+    const officeEmail = () => {
+        const v = String(env.OFFICIAL_EMAIL || env.SMTP_USER || '').trim();
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : '';
+    };
+    const EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+    const latestApk = (list) => {
+        for (const b of list) {
+            const a = b.artifacts?.find((x) => x.kind === 'apk');
+            if (a) return { b, a };
+        }
+        return null;
+    };
+    /** Emails a download link (never the file) for one APK. Throws { status, error } for the caller to show. */
+    const sendApkMail = async ({ b, a, to, by, how }) => {
+        const base = publicBase();
+        const audited = { kind: 'phone app', how, build: b.build, version: b.version };
+        const fail = async (status, error, why) => {
+            await store.audit(by, 'email_failed', { ...audited, error: why ?? error });
+            throw Object.assign(new Error(error), { status });
+        };
+        if (!base) await fail(400, 'The site address (VINNER_PUBLIC_URL) is not set, so the email cannot hold a download link.');
+        const exp = Date.now() + 30 * 864e5;
+        const t = signToken(await getSecret(), { k: 'appdl', b: b.id, a: String(a.key), exp });
+        const m = apkEmail({ name: (await apps.settings()).name, version: b.version, build: b.build, commit: b.commit, builtAt: b.finishedAt || b.at, size: a.size, signing: a.signing || '', link: `${base}/api/apps/file?t=${encodeURIComponent(t)}`, base });
+        try {
+            await mail(to, m.subject, m.html, m.text);
+        } catch (e) {
+            log.warn?.('[vinner] app email failed:', e?.message ?? e);
+            const noMail = e?.code === 'no_mail';
+            await store.audit(by, 'email_failed', { ...audited, error: (noMail ? 'email is not set up' : String(e?.message ?? e)).slice(0, 120) });
+            throw Object.assign(new Error(noMail ? 'Email is not set up on the server yet (SMTP settings are missing).' : 'The email could not be sent. Try again in a minute.'), { status: noMail ? 400 : 502 });
+        }
+        await store.audit(by, 'email_sent', { ...audited, to_domain: to.split('@')[1] ?? '' });
+    };
     /** Passwords Navin and Amit changed in the app: salted hashes in hx_meta that win over the environment values. */
     const override = async (key) => {
         try {
@@ -1025,6 +1059,31 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 }
             }
 
+            // The build workflow tells Vinner an Android build succeeded: one email to the office. Shared secret only; it can do nothing else.
+            if (path === '/api/apps/built' && method === 'POST') {
+                const secret = String(env.VINNER_BUILD_NOTIFY_SECRET || '');
+                if (secret.length < 16) return json(503, { error: 'Build notifications are not set up on the server.' });
+                if (!hitsOk(`built|${ip || '?'}`, 30) || !hitsOk('built|all', 60)) return json(429, { error: 'Too many requests.' });
+                const auth = String(headers.authorization || headers.Authorization || '');
+                if (!auth.startsWith('Bearer ') || !same(auth.slice(7), secret)) return json(401, { error: 'Not allowed.' });
+                try {
+                    const id = String(body?.build_id ?? '').slice(0, 60);
+                    const rec = (await apps.builds()).find((x) => x.id === id);
+                    if (!rec) return json(404, { error: 'Unknown build.' });
+                    if (rec.mailedAt) return json(200, { ok: true, duplicate: true });
+                    const b = await apps.announce({ buildId: id, runId: body?.run_id });
+                    const a = b.artifacts?.find((x) => x.kind === 'apk');
+                    if (!a) return json(200, { ok: true, skipped: 'no apk in this build' });
+                    const to = officeEmail();
+                    if (!to) return json(503, { error: 'No office email is set up on the server.' });
+                    await sendApkMail({ b, a, to, by: 'system', how: 'build finished' });
+                    await apps.patch(id, { mailedAt: new Date(now()).toISOString() });
+                    return json(200, { ok: true, sent: true });
+                } catch (e) {
+                    return json(e.status && e.status < 500 && e.status !== 429 ? e.status : 502, { error: e.message });
+                }
+            }
+
             // Call signaling over HTTP. Open to guests; a token (when sent) says who may start sessions or join rooms.
             if (path.startsWith('/api/signal/')) {
                 const hasAuth = !!(headers.authorization || headers.Authorization);
@@ -1107,7 +1166,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 try {
                     if (path === '/api/apps' && method === 'GET') {
                         const list = query.refresh === '0' ? await apps.builds() : await apps.refresh();
-                        return json(200, { provider: apps.provider, missing: apps.missing, target: apps.target, connection: await apps.connection(query.check === '1'), settings: await apps.settings(), builds: list, publicUrl: env.VINNER_PUBLIC_URL || '' });
+                        return json(200, { provider: apps.provider, missing: apps.missing, target: apps.target, connection: await apps.connection(query.check === '1'), settings: await apps.settings(), builds: list, publicUrl: env.VINNER_PUBLIC_URL || '', mail: { ready: !!sendMail || (await gcal.canMail().catch(() => false)), office: officeEmail(), auto: String(env.VINNER_BUILD_NOTIFY_SECRET || '').length >= 16 } });
                     }
                     if (path === '/api/apps/settings' && method === 'POST') {
                         const s = await apps.saveSettings(body ?? {});
@@ -1118,6 +1177,19 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                         const b = await apps.start({ platforms: body?.platforms, notes: body?.notes, by: actor(who) });
                         await store.audit(actor(who), 'app_build', { id: b.id, platforms: b.platforms, version: b.version, build: b.build });
                         return json(200, { build: b });
+                    }
+                    if (path === '/api/apps/email' && method === 'POST') {
+                        if (!apps.provider) return json(400, { error: 'The app build service is not connected: VINNER_GITHUB_TOKEN is missing, so the server cannot fetch the APK for the link.', code: 'no_token' });
+                        const list = await apps.builds();
+                        const pick = body?.buildId ? list.filter((x) => x.id === String(body.buildId)) : list;
+                        const hit = latestApk(pick);
+                        if (!hit) return json(404, { error: 'There is no finished Android APK to send yet. Build one first.', code: 'no_apk' });
+                        const raw = String(body?.to ?? '').trim();
+                        const to = raw || officeEmail();
+                        if (!EMAIL_RE.test(to) || to.length > 120) return json(400, { error: raw ? 'That email address does not look right.' : 'No office email is set up on the server. Type an address.' });
+                        if (!hitsOk('apkmail|all', 10) || !hitsOk(`apkmail|${to.toLowerCase()}`, 5)) return json(429, { error: 'Too many app emails. Try again in an hour.' });
+                        await sendApkMail({ ...hit, to, by: actor(who), how: 'manual' });
+                        return json(200, { sent: true, to, build: hit.b.build, version: hit.b.version });
                     }
                     if (path === '/api/apps/cancel' && method === 'POST') return json(200, { build: await apps.cancel(String(body?.id ?? '')) });
                     if (path === '/api/apps/publish' && method === 'POST') {
@@ -2098,7 +2170,10 @@ export function nodeHandler(getApi, env = {}) {
             countOut(d.length);
             const name = String(r.file.name || 'download').replace(/[^\w.-]+/g, '-');
             res.writeHead(r.status || 200, { 'content-type': r.file.type || 'application/octet-stream', 'content-length': d.length, 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff', ...cors });
-            res.end(d);
+            // Big files (an APK) go out in slices: one huge write is refused by Vercel above ~4.5 MB
+            const SLICE = 256 * 1024;
+            for (let o = 0; o < d.length; o += SLICE) res.write(d.subarray(o, o + SLICE));
+            res.end();
             return;
         }
         send(r.status, r.body, r.cookies);

@@ -69,13 +69,13 @@ export function createAppBuilds({ store, env = {}, log = console, fetch: f = glo
     const gl =
         !gh && env.VINNER_GITLAB_PROJECT && env.VINNER_GITLAB_TOKEN
             ? {
-                  base: `${String(env.VINNER_GITLAB_URL || 'https://gitlab.com').replace(/\/+$/, '')}/api/v4`,
-                  web: String(env.VINNER_GITLAB_URL || 'https://gitlab.com').replace(/\/+$/, ''),
-                  project: encodeURIComponent(String(env.VINNER_GITLAB_PROJECT).trim()),
-                  path: String(env.VINNER_GITLAB_PROJECT).trim(),
-                  token: env.VINNER_GITLAB_TOKEN,
-                  ref: env.VINNER_GITLAB_REF || 'main',
-              }
+                base: `${String(env.VINNER_GITLAB_URL || 'https://gitlab.com').replace(/\/+$/, '')}/api/v4`,
+                web: String(env.VINNER_GITLAB_URL || 'https://gitlab.com').replace(/\/+$/, ''),
+                project: encodeURIComponent(String(env.VINNER_GITLAB_PROJECT).trim()),
+                path: String(env.VINNER_GITLAB_PROJECT).trim(),
+                token: env.VINNER_GITLAB_TOKEN,
+                ref: env.VINNER_GITLAB_REF || 'main',
+            }
             : null;
     const provider = gh ? 'github' : gl ? 'gitlab' : null;
     const missing = provider ? [] : ['VINNER_GITHUB_REPO', 'VINNER_GITHUB_TOKEN'];
@@ -221,6 +221,7 @@ export function createAppBuilds({ store, env = {}, log = console, fetch: f = glo
             const run = await api(GH(`/actions/runs/${runId}`));
             patch.status = ghState(run.status, run.conclusion);
             patch.webUrl = run.html_url;
+            if (run.head_sha) patch.commit = run.head_sha;
             const jobs = await api(GH(`/actions/runs/${runId}/jobs`));
             patch.jobs = (jobs?.jobs ?? []).map((j) => ({ name: j.name, status: ghState(j.status, j.conclusion), startedAt: j.started_at, finishedAt: j.completed_at }));
             if (run.status === 'completed') {
@@ -255,7 +256,23 @@ export function createAppBuilds({ store, env = {}, log = console, fetch: f = glo
         }
         return patchBuild(b.id, patch);
     };
-    const refresh = async () => {
+    /** Called by the workflow's last job while its run is still in progress: checks the run is this build's and reads its artifacts early. */
+    const announce = async ({ buildId, runId }) => {
+        if (!gh) throw Object.assign(new Error('Build notifications need the GitHub build service.'), { status: 501 });
+        const b = (await builds()).find((x) => x.id === buildId);
+        if (!b) throw Object.assign(new Error('Unknown build.'), { status: 404 });
+        const rid = String(runId ?? '').trim();
+        if (!/^\d{1,15}$/.test(rid)) throw Object.assign(new Error('Bad run id.'), { status: 400 });
+        const run = await api(GH(`/actions/runs/${rid}`));
+        if (!String(run?.path ?? '').includes(WORKFLOW) || !String(run?.display_title || run?.name || '').includes(buildId)) throw Object.assign(new Error('That run does not belong to this build.'), { status: 403 });
+        const a = await api(GH(`/actions/runs/${rid}/artifacts`));
+        const artifacts = (a?.artifacts ?? [])
+            .filter((x) => !x.expired)
+            .map((x) => ({ key: String(x.id), name: x.name, size: x.size_in_bytes, ...artifactKind(x.name), expiresAt: x.expires_at }))
+            .filter((x) => x.kind);
+        await patchBuild(buildId, { runId: rid, webUrl: run.html_url, commit: run.head_sha || b.commit, artifacts, announcedAt: new Date().toISOString() });
+        return (await builds()).find((x) => x.id === buildId);
+    }; const refresh = async () => {
         const list = await builds();
         const live = list.filter((b) => !DONE.has(b.status) && Date.now() - (b.checkedAt || 0) > 8000 && Date.now() - Date.parse(b.at) < 6 * 3600e3);
         for (const b of live.slice(0, 3))
@@ -374,5 +391,7 @@ export function createAppBuilds({ store, env = {}, log = console, fetch: f = glo
         file,
         publish,
         publicInfo,
+        announce,
+        patch: patchBuild,
     };
 }

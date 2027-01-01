@@ -51,3 +51,8 @@ npx cap open android   # or: npx cap open ios, to run on a phone from Android St
 
 Files: `scripts/prepare.mjs` (config, native project, icons from `assets/`, permissions),
 `scripts/build-android.sh`, `scripts/build-ios.sh`, `scripts/ios-signing.mjs`, `scripts/ci-linux-setup.sh` (GitLab).
+
+## Email the app
+
+- **By hand:** Settings > Apps > "Email the app" sends the latest Android APK as a download link (never attached: Gmail blocks .apk files) to the office address, or to one address Amit types. The link works for 30 days. It needs `VINNER_GITHUB_TOKEN` (so the server can fetch the file) and SMTP.
+- **Automatically:** when an Android build succeeds, the `notify` job in `vinner-apps.yml` calls `POST /api/apps/built` and the office mailbox (`OFFICIAL_EMAIL`, else `SMTP_USER`) gets one email. Set the same random value (32+ characters) as `VINNER_BUILD_NOTIFY_SECRET` in Vercel and as a GitHub Actions secret of the same name. No SMTP details go to GitHub. Without the secret the job skips and the build is unaffected.

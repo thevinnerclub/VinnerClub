@@ -176,3 +176,47 @@ export const documentEmail = ({ name, coach, title, message = '', filename = 'do
     const text = [title, '', note || `Hi ${first(name)}, ${who} sent you a document from Vinner. It is attached to this email.`, '', `Attached: ${filename}${size}`, '', `Questions? Ask ${who}.`].join('\n');
     return { subject: title, html, text };
 };
+const fmtSize = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : bytes > 0 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : '');
+const fmtIst = (iso) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(d)} IST`;
+};
+/** The finished Android app: a download link plus the build facts. Never attached (Gmail blocks .apk and caps mail at 25 MB). */
+export const apkEmail = ({ name = 'Vinner', version, build, commit = '', builtAt = '', size = 0, signing = '', link, expiresDays = 30, base = '' }) => {
+    const url = safeUrl(link);
+    const sha = /^[0-9a-f]{7,40}$/i.test(String(commit)) ? String(commit).slice(0, 7) : '';
+    const rows = [
+        ['Version', String(version ?? '')],
+        ['Build number', String(build ?? '')],
+        ['Commit', sha],
+        ['Built', fmtIst(builtAt)],
+        ['Size', fmtSize(size)],
+        ['Signing', signing === 'signed' ? 'Signed' : signing === 'debug' ? 'Debug (test build)' : ''],
+    ].filter((r) => r[1]);
+    const table = `<table role="presentation" style="border-collapse:collapse;width:100%;background:#F6F7F8;border:1px solid #E3E7EA;border-radius:14px;margin:0 0 6px">${rows.map(([k, v]) => `<tr><td style="font-size:13px;color:#6B7680;padding:7px 12px;width:38%">${esc(k)}</td><td style="font-size:14px;color:#14181C;padding:7px 12px;font-weight:700">${esc(v)}</td></tr>`).join('')}</table>`;
+    const title = `${name} Android app ${version} (build ${build}) is ready`;
+    const html = shell({
+        base,
+        preheader: title,
+        title,
+        intro: `A new ${esc(name)} Android app was built. Open the link on an Android phone to download and install it. The file is not attached to this email because mail services block .apk files.`,
+        extra: table,
+        link: url,
+        linkLabel: 'Download the Android app',
+        linkLead: 'Download it here:',
+        foot: `The link works for ${esc(expiresDays)} days. On the phone you may need to allow installs from your browser once.`,
+        safety: 'You got this email because an Android app build finished at Vinner, or the technical admin sent it to you.',
+    });
+    const text = [
+        title,
+        '',
+        `A new ${name} Android app was built. Open the link on an Android phone to download and install it. The file is not attached because mail services block .apk files.`,
+        '',
+        ...rows.map(([k, v]) => `${k}: ${v}`),
+        ...(url ? ['', 'Download the Android app:', url] : []),
+        '',
+        `The link works for ${expiresDays} days. On the phone you may need to allow installs from your browser once.`,
+    ].join('\n');
+    return { subject: title, html, text };
+};

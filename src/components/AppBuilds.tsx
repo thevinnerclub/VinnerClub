@@ -53,6 +53,7 @@ interface Res {
     settings: AppSettings;
     builds: Build[];
     publicUrl: string;
+    mail?: { ready: boolean; office: string; auto: boolean };
 }
 
 const PLATFORMS: Array<{ id: Platform; title: string; sub: string; icon: string; mins: string }> = [
@@ -80,6 +81,63 @@ const ago = (iso: string) => {
 };
 const abs = (path: string) => `${API_URL || window.location.origin}${path}`;
 
+/** Email the latest Android APK as a download link (never attached) to the office or to one address. */
+const EmailApp = ({ d, onSent }: { d: Res; onSent: (m: string) => void }) => {
+    const latest = d.builds.find((b) => b.artifacts.some((a) => a.kind === 'apk'));
+    const apk = latest?.artifacts.find((a) => a.kind === 'apk');
+    const office = d.mail?.office || '';
+    const [to, setTo] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [msg, setMsg] = useState('');
+    const target = to.trim() || office;
+    const problem = !d.provider
+        ? 'The server cannot fetch the APK yet: VINNER_GITHUB_TOKEN is missing (see Build service above).'
+        : !d.mail?.ready
+            ? 'Email is not set up on the server yet (SMTP settings are missing).'
+            : !latest || !apk
+                ? 'There is no finished Android APK yet. Build one first.'
+                : !target
+                    ? 'No office email is set on the server. Type an address.'
+                    : '';
+    const send = async () => {
+        setBusy(true);
+        setMsg('');
+        try {
+            const r = await request<{ to: string }>('/api/apps/email', { method: 'POST', body: { buildId: latest?.id, to: to.trim() || undefined }, timeout: 30000 });
+            onSent(`App link emailed to ${r.to}`);
+        } catch (e) {
+            setMsg(e instanceof ApiError ? e.message : String(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <section className="card xscard">
+            <CardHead
+                icon={<span className="appic"><Icon name="mail" size={18} /></span>}
+                title="Email the app"
+                sub="Sends a download link for the latest Android app (the file itself is too big and mail services block APKs)."
+                status={d.mail?.auto ? 'Auto mail on' : 'Auto mail off'}
+                tone={d.mail?.auto ? 'good' : 'muted'}
+            />
+            {latest && apk && (
+                <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+                    Latest: version {latest.version}, build {latest.build}, {mb(apk.size)}
+                </p>
+            )}
+            <input className="input" type="email" maxLength={120} placeholder={office ? `Send to (default ${office})` : 'Send to (email address)'} value={to} onChange={(e) => setTo(e.target.value)} />
+            {problem && <Callout>{problem}</Callout>}
+            {msg && <Callout tone="bad">{msg}</Callout>}
+            {!d.mail?.auto && <Callout tone="muted">Automatic mail after every successful build is off. Set VINNER_BUILD_NOTIFY_SECRET on the server and as a GitHub Actions secret (same value) to turn it on.</Callout>}
+            <div className="xsfoot">
+                <span className="sp" />
+                <BusyButton className="btn primary" disabled={!!problem || busy} busy={busy} busyLabel="Sending..." onClick={() => void send()}>
+                    <Icon name="mail" size={14} /> Send to {target || 'an address'}
+                </BusyButton>
+            </div>
+        </section>
+    );
+};
 export const AppBuilds = () => {
     const { notify, dataMode } = useStore();
     const [d, setD] = useState<Res | null>(null);
@@ -226,6 +284,7 @@ export const AppBuilds = () => {
             {/* 2. App details */}
             <AppDetails s={s} publicUrl={d.publicUrl} onSave={(p) => act('save', () => request('/api/apps/settings', { method: 'POST', body: p }), 'App details saved')} busy={busy === 'save'} />
 
+            <EmailApp d={d} onSent={(m) => notify(m)} />
             {/* 3. Build */}
             <section className="card xscard">
                 <CardHead icon={<span className="appic hot"><Icon name="play" size={18} /></span>} title="Build the apps" sub={`Next: version ${s.version}, build ${s.build + 1}. You get a message here when it's ready.`} />

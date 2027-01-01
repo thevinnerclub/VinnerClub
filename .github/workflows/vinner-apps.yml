@@ -120,3 +120,27 @@ jobs:
             mobile/out/*-simulator.zip
           retention-days: 90
           if-no-files-found: error
+  notify:
+    name: Email the office
+    needs: android
+    if: ${{ needs.android.result == 'success' && contains(inputs.platforms, 'android-apk') }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 5
+    steps:
+      - name: Tell Vinner the Android app is ready
+        env:
+          VINNER_BUILD_NOTIFY_SECRET: ${{ secrets.VINNER_BUILD_NOTIFY_SECRET }}
+          VINNER_APP_URL_IN: ${{ inputs.app_url }}
+          BUILD_ID: ${{ inputs.build_id }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ -z "$VINNER_BUILD_NOTIFY_SECRET" ]; then
+            echo "::notice::VINNER_BUILD_NOTIFY_SECRET is not set in this repository, so no email is sent."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --retry 4 --retry-delay 5 --retry-all-errors \
+            -X POST "${VINNER_APP_URL_IN%/}/api/apps/built" \
+            -H "Authorization: Bearer $VINNER_BUILD_NOTIFY_SECRET" \
+            -H "Content-Type: application/json" \
+            --data "{\"build_id\":\"$BUILD_ID\",\"run_id\":\"$RUN_ID\"}"
