@@ -395,7 +395,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
         "tab": "system",
         "title": "Insights · last 7 days",
         "sub": "Sign-ins, active clients, failed sign-ins and backups.",
-        "in": "Activity log",
+        "in": "",
         "kw": "stats sign-ins"
     },
     {
