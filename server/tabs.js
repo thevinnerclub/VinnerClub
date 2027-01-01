@@ -18,7 +18,8 @@ export const TAB_DEFS = [
     { id: 'settings.clientapp', label: 'Settings: Client app', group: 'coach' },
     { id: 'settings.sessions', label: 'Settings: Sessions and calls', group: 'coach' },
     { id: 'settings.notify', label: 'Settings: Reminders and alerts', group: 'coach' },
-    { id: 'settings.connect', label: 'Settings: Emails and calendar', group: 'coach' },
+    { id: 'settings.emails', label: 'Settings: Emails', group: 'coach' },
+    { id: 'settings.calendar', label: 'Settings: Calendar', group: 'coach' },
     { id: 'settings.team', label: 'Settings: Team', group: 'coach', locked: true },
     { id: 'settings.system', label: 'Settings: System health', group: 'tech' },
     { id: 'settings.performance', label: 'Settings: Performance', group: 'tech' },
@@ -30,14 +31,20 @@ const IDS = new Set(TAB_DEFS.map((t) => t.id));
 export const isLocked = (id) => TAB_DEFS.some((t) => t.id === id && t.locked);
 export const isTab = (id) => IDS.has(id);
 
-/** A list of tab ids reduced to known, unlocked, unique ones. */
-export const cleanTabPerms = (x) => [...new Set((Array.isArray(x) ? x : []).filter((id) => typeof id === 'string' && IDS.has(id) && !isLocked(id)))];
+/** Tab ids that were split into several: a saved old id keeps its meaning by switching off every part. */
+export const TAB_ALIASES = { 'settings.connect': ['settings.emails', 'settings.calendar'] };
+/** Replaces old tab ids by the ids they became. Unknown ids stay (cleanTabPerms drops them). */
+export const migrateTabIds = (x) => (Array.isArray(x) ? x : []).flatMap((id) => (typeof id === 'string' && TAB_ALIASES[id]) || [id]);
+
+/** A list of tab ids reduced to known, unlocked, unique ones (old ids are migrated first). */
+export const cleanTabPerms = (x) => [...new Set(migrateTabIds(x).filter((id) => typeof id === 'string' && IDS.has(id) && !isLocked(id)))];
 
 /** Which tab an API request belongs to, or null when it is not tied to one. */
 export const tabForRequest = (method, path) => {
     const p = String(path ?? '');
     if (p === '/api/approvals' || p.startsWith('/api/approvals/') || p === '/api/geocode' || p === '/api/invites' || p.startsWith('/api/invites/')) return 'clients';
-    if (p === '/api/emails' || p.startsWith('/api/emails/') || p.startsWith('/api/google/')) return 'settings.connect';
+    if (p === '/api/emails' || p.startsWith('/api/emails/')) return 'settings.emails';
+    if (p.startsWith('/api/google/')) return 'settings.calendar';
     if (p === '/api/reminders/test') return 'settings.notify';
     if (p === '/api/perf' && method === 'GET') return 'settings.performance';
     if (p === '/api/usage') return 'settings.usage';

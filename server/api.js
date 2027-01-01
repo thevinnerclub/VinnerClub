@@ -50,7 +50,8 @@
 // weight, their own workout logs and weigh-ins, and on their own sessions a reschedule request or a cancellation.
 import { adminFrom, adminVer, checkLogin, clearCookies, clientVer, COOKIE_NAME, isProduction, limiter, newLogin, newSession, parseCookies, passwordProblem, randomSecret, readToken, RENEW_AFTER_MS, same, SESSION_DAYS, sessionCookies, signToken, techFrom, techVer, verifySecret } from './auth.js';
 import { createTracking, deviceOf } from './tracking.js';
-import { cleanTabPerms, isLocked, isTab, TAB_DEFS, tabForKind, tabForRequest } from './tabs.js';
+import { cleanTabPerms, isLocked, isTab, TAB_ALIASES, TAB_DEFS, tabForKind, tabForRequest } from './tabs.js';
+import { CSV_LIMIT, EVENT_LABELS, GROUP_LABELS, MAX_PAGE, searchLog, toCsv } from './auditlog.js';
 import { createUsage, monthOf } from './usage.js';
 import { buildMetrics, clampDays } from './metrics.js';
 import { architectureStatus } from './architecture.js';
@@ -1544,6 +1545,39 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     return json(200, { identity: id, ...(await tracking.presence(id)), logins: list.filter((x) => x.action === 'login').slice(0, 20), logouts: list.filter((x) => x.action === 'logout').slice(0, 20), failed, actions: list.filter((x) => !['login', 'logout'].includes(x.action)).slice(0, 30) });
                 }
                 if (path === '/api/access/guests' && method === 'GET') return json(200, await tracking.visitStats(query.days));
+                // The full audit log, filtered and paged here. Shows only what is already recorded, with secrets hidden.
+                if (path === '/api/access/activity' && method === 'GET') {
+                    const r = await roles();
+                    const clientRecs = (await clientsList()).filter((x) => !x.deleted);
+                    const names = { coach: (await trainer())?.name ?? 'Coach', tech: r.tech.name, clients: new Map(clientRecs.map((c) => [c.id, c.name ?? c.id])) };
+                    const idents = { tech: [tech.username], admin: [admin.username] };
+                    for (const c of clientRecs) idents[`client:${c.id}`] = [c.login?.username, c.email, c.phone && digitsOf(c.phone)];
+                    const csv = query.format === 'csv';
+                    const page = await searchLog({ store, names, idents, query, limit: csv ? CSV_LIMIT : undefined, max: csv ? CSV_LIMIT : MAX_PAGE });
+                    const types = [...Object.entries(GROUP_LABELS).map(([id, label]) => ({ id, label, group: true })), ...Object.entries(EVENT_LABELS).map(([id, label]) => ({ id, label }))];
+                    if (csv) return json(200, { name: `vinner-activity-${new Date(now()).toISOString().slice(0, 10)}.csv`, csv: toCsv(page.items), rows: page.items.length, more: page.more });
+                    const people = [{ id: 'tech', name: names.tech }, { id: 'admin', name: names.coach }, ...clientRecs.map((c) => ({ id: `client:${c.id}`, name: c.name ?? c.id }))];
+                    return json(200, { ...page, types, people });
+                }
+                // Client invites: pending, used or expired (no tokens or passwords, they are never stored)
+                if (path === '/api/access/invites' && method === 'GET') {
+                    const log = await store.auditList({ limit: 1000 });
+                    const t = now();
+                    const out = [];
+                    for (const c of (await clientsList()).filter((x) => !x.deleted)) {
+                        const mine = log.filter((x) => x.detail?.id === c.id && ['invite_created', 'invite_emailed', 'invite_used'].includes(x.action));
+                        const created = mine.find((x) => x.action === 'invite_created');
+                        if (!created) continue;
+                        const used = mine.find((x) => x.action === 'invite_used' && x.id > created.id);
+                        const emailed = mine.find((x) => x.action === 'invite_emailed' && x.id > created.id);
+                        const cur = await readMeta(`invcur_${c.id}`);
+                        const rec = cur?.key ? await readMeta(cur.key) : null;
+                        const exp = Number(rec?.exp) || Date.parse(created.at) + INVITE_HOURS * 3600e3;
+                        out.push({ id: c.id, name: c.name, createdAt: created.at, emailedAt: emailed?.at ?? null, usedAt: used?.at ?? null, expiresAt: new Date(exp).toISOString(), status: used ? 'used' : t > exp || rec?.used ? 'expired' : 'pending' });
+                    }
+                    out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+                    return json(200, { invites: out, hours: INVITE_HOURS, canEmail: !!(await mailer.canSend()) });
+                }
                 if (method !== 'POST') return json(404, { error: 'Not found' });
                 if (path === '/api/access/policy') {
                     const cur = await sessionPolicy();
@@ -1559,7 +1593,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 }
                 if (path === '/api/access/tabs') {
                     const list = Array.isArray(body?.off) ? body.off : null;
-                    if (!list || list.some((x) => typeof x !== 'string' || !isTab(x) || isLocked(x))) return json(400, { error: 'Some of those tabs do not exist or cannot be switched off.' });
+                    if (!list || list.some((x) => typeof x !== 'string' || !(isTab(x) || TAB_ALIASES[x]) || isLocked(x))) return json(400, { error: 'Some of those tabs do not exist or cannot be switched off.' });
                     const before = (await tabPerms()).off;
                     const off = cleanTabPerms(list);
                     const next = { off, updatedAt: new Date(now()).toISOString(), by: 'tech' };

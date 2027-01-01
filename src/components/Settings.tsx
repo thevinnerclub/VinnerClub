@@ -19,7 +19,8 @@ import { MetricsPage } from './MetricsPage';
 import { VideoQuality } from './VideoQuality';
 import { DataPage } from './DataPage';
 import { TeamRoles } from './TeamRoles';
-import { AccessTab } from './AccessTab';
+import { EmailTab, GuestsTab, InvitesTab, PasswordsTab, SessionsTab, TabPermsTab, UsersTab } from './AccessTab';
+import { ActivityLogTab } from './ActivityLogTab';
 import { ReminderSettings } from './Reminders';
 import { GoogleCalendarCard, googleCalendarCss } from './GoogleCalendar';
 import { setCardCss } from './setCard';
@@ -189,7 +190,7 @@ const LayoutEditor = ({ layouts, onChange }: { layouts: Record<string, PageLayou
     );
 };
 
-type GeneralPart = 'clientapp' | 'sessions' | 'notify' | 'connect';
+type GeneralPart = 'clientapp' | 'sessions' | 'notify' | 'emails' | 'calendar';
 const GeneralSettings = ({ part }: { part: GeneralPart }) => {
     const { state, update, notify, openThemeEditor, auth } = useStore();
     const look = lookOf(state);
@@ -329,10 +330,15 @@ const GeneralSettings = ({ part }: { part: GeneralPart }) => {
             )}
 
             {show('notify') && (auth?.kind === 'admin' ? <ReminderSettings /> : <p className="muted">Session reminders are set by the coach.</p>)}
-            {show('connect') && auth?.kind === 'admin' && (
-                <Section title="Emails and calendar" sub="Automatic emails from your Gmail, and sessions in Google Calendar.">
-                    <style>{googleCalendarCss + setCardCss}</style>
+            {show('emails') && auth?.kind === 'admin' && (
+                <Section title="Emails" sub="Automatic emails from your Gmail to clients.">
+                    <style>{setCardCss}</style>
                     <EmailSettingsCard />
+                </Section>
+            )}
+            {show('calendar') && auth?.kind === 'admin' && (
+                <Section title="Calendar" sub="Booked sessions in Google Calendar.">
+                    <style>{googleCalendarCss + setCardCss}</style>
                     <GoogleCalendarCard />
                 </Section>
             )}
@@ -355,7 +361,7 @@ const GeneralSettings = ({ part }: { part: GeneralPart }) => {
 };
 
 // ---- Tabs, in two groups: coaching (Navin) and technical (Amit; Navin can open them too). ----
-export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'connect' | 'team' | 'access' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps' | 'metrics' | 'design';
+export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'emails' | 'calendar' | 'team' | 'users' | 'activity' | 'guests' | 'logins' | 'tabperms' | 'passwords' | 'invites' | 'mail' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps' | 'metrics' | 'design';
 const TAB_KEY = 'vinner-settings-tab';
 interface TabDef {
     id: SettingsTab;
@@ -368,29 +374,38 @@ interface TabDef {
     coachOnly?: boolean;
 }
 // Tech-admin (Amit) sections, in the order they are shown. Navin sees Coaching, then the same Technical tabs minus the tech-only ones.
-type TechSection = 'monitor' | 'build' | 'people';
+type TechSection = 'monitor' | 'people' | 'security' | 'build';
 const TECH_SECTIONS: Array<[TechSection, string]> = [
     ['monitor', 'Monitor'],
-    ['build', 'Infrastructure'],
     ['people', 'People'],
+    ['security', 'Login and security'],
+    ['build', 'Infrastructure'],
 ];
 // Order matters: most used first inside each group.
 const TABS: TabDef[] = [
     { id: 'clientapp', label: 'Client app', icon: 'palette', group: 'coach', coachOnly: true, sub: 'Colours, home screen, page layout and motion: how Vinner looks for your clients.' },
     { id: 'sessions', label: 'Sessions and calls', icon: 'video', group: 'coach', coachOnly: true, sub: 'What clients see during live sessions, call connection, and the report after each session.' },
     { id: 'notify', label: 'Reminders and alerts', icon: 'bell', group: 'coach', coachOnly: true, sub: 'Session reminders, client requests and payment alerts on your phone and laptop.' },
-    { id: 'connect', label: 'Emails and calendar', icon: 'mail', group: 'coach', coachOnly: true, sub: 'Automatic emails from your Gmail, and booked sessions in Google Calendar.' },
+    { id: 'emails', label: 'Emails', icon: 'mail', group: 'coach', coachOnly: true, sub: 'Automatic emails from your Gmail to clients.' },
+    { id: 'calendar', label: 'Calendar', icon: 'calendar', group: 'coach', coachOnly: true, sub: 'Booked sessions in Google Calendar, with clients invited.' },
     { id: 'team', label: 'Team', icon: 'users', group: 'coach', section: 'people', sub: 'Who runs Vinner and their titles.' },
-    { id: 'access', label: 'Access', icon: 'lock', group: 'coach', section: 'people', techOnly: true, sub: 'Who can sign in, when they were last active, on which device, guest visits, session length and what Navin can see.' },
+    { id: 'users', label: 'Users', icon: 'user', group: 'coach', section: 'people', techOnly: true, sub: 'Who can sign in, their role and status, when they were last active, on which device, and sign out everywhere.' },
+    { id: 'guests', label: 'Guest visits', icon: 'eye', group: 'coach', section: 'people', techOnly: true, sub: 'People who opened Vinner without signing in.' },
+    { id: 'invites', label: 'Invites', icon: 'send', group: 'coach', section: 'people', techOnly: true, sub: 'Client sign-in invites that are waiting, opened or expired.' },
+    { id: 'logins', label: 'Login and sessions', icon: 'repeat', group: 'coach', section: 'security', techOnly: true, sub: 'How long each role stays signed in, and how your own sign-in works.' },
+    { id: 'tabperms', label: 'Tab permissions', icon: 'eyeoff', group: 'coach', section: 'security', techOnly: true, sub: 'Choose which tabs Navin can open.' },
+    { id: 'passwords', label: 'Passwords', icon: 'lock', group: 'coach', section: 'security', techOnly: true, sub: 'Your own password and the first password for Navin.' },
     { id: 'system', label: 'System health', icon: 'grid', group: 'tech', section: 'monitor', sub: 'Server, database, maintenance mode, activity log and security.' },
+    { id: 'activity', label: 'Activity log', icon: 'clock', group: 'coach', section: 'monitor', techOnly: true, sub: 'Everything that was recorded: sign-ins, invites, password and permission changes, emails and data edits.' },
     { id: 'metrics', label: 'Metrics', icon: 'chart', group: 'tech', section: 'monitor', techOnly: true, sub: 'Usage across logins, clients, calls, emails and errors.' },
     { id: 'performance', label: 'Performance', icon: 'trendup', group: 'tech', section: 'monitor', sub: 'How fast Vinner loads for people.' },
     { id: 'usage', label: 'Data usage', icon: 'download', group: 'tech', section: 'monitor', sub: 'Data used by calls and the app this month.' },
     { id: 'design', label: 'System design', icon: 'share', group: 'tech', section: 'build', techOnly: true, sub: 'How Vinner is built: Vercel, Neon, GitHub, email and calls, with live status.' },
+    { id: 'mail', label: 'Email', icon: 'mail', group: 'coach', section: 'build', techOnly: true, sub: 'Whether Vinner can send email, and the latest emails sent or failed.' },
     { id: 'video', label: 'Video quality', icon: 'video', group: 'tech', section: 'build', sub: 'Call quality rules and the relay budget.' },
     { id: 'data', label: 'Data and backups', icon: 'clipboard', group: 'tech', section: 'build', sub: 'Backups, restore, and starting fresh.' },
     { id: 'apps', label: 'Phone apps', icon: 'phone', group: 'tech', section: 'build', techOnly: true, sub: 'Build and publish the Android and iPhone apps.' },
-]; const OLD: Record<string, SettingsTab> = { general: 'clientapp' };
+]; const OLD: Record<string, SettingsTab> = { general: 'clientapp', connect: 'emails', access: 'users' };
 /** Open Settings on a tab (used by the maintenance bar and the reminders link). */
 export const openSettingsTab = (t: SettingsTab | 'general') => {
     const v = OLD[t] ?? (t as SettingsTab);
@@ -528,9 +543,16 @@ export const Settings = () => {
                                     <p>{cur.sub}</p>
                                 </div>
                             </header>
-                            {(tab === 'clientapp' || tab === 'sessions' || tab === 'notify' || tab === 'connect') && <GeneralSettings part={tab} />}
+                            {(tab === 'clientapp' || tab === 'sessions' || tab === 'notify' || tab === 'emails' || tab === 'calendar') && <GeneralSettings part={tab} />}
                             {tab === 'team' && <TeamRoles />}
-                            {tab === 'access' && <AccessTab />}
+                            {tab === 'users' && <UsersTab />}
+                            {tab === 'activity' && <ActivityLogTab />}
+                            {tab === 'guests' && <GuestsTab />}
+                            {tab === 'invites' && <InvitesTab />}
+                            {tab === 'logins' && <SessionsTab />}
+                            {tab === 'tabperms' && <TabPermsTab />}
+                            {tab === 'passwords' && <PasswordsTab />}
+                            {tab === 'mail' && <EmailTab />}
                             {tab === 'performance' && <PerformancePage />}
                             {tab === 'usage' && <UsagePage />}
                             {tab === 'metrics' && <MetricsPage />}

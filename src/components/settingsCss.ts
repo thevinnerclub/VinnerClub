@@ -147,4 +147,28 @@ export const settingsCss = `
 .accacts{grid-column:1/-1;justify-content:flex-start}
 .accinline input{width:90px}
 }
+.alfilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 10px}
+.alfilters .alsearch{grid-column:1/-1}
+.alfilters label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:700;min-width:0}
+.alfilters .input{width:100%;min-width:0}
+.albar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:13px}
+.allist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.allist>li{border:1px solid var(--line2);border-radius:12px;padding:9px 12px}
+.allist>li.open{border-color:var(--line)}
+.alrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.alrow .aldot{width:9px;height:9px;border-radius:99px;background:var(--muted)}
+.alrow .aldot.good{background:var(--good)}
+.alrow .aldot.warn{background:#F59E0B}
+.alrow .aldot.bad{background:var(--bad)}
+.altext{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.altext b{font-size:14px;font-weight:650}
+.altext small,.alwhen{font-size:12px;color:var(--muted)}
+.alwhen{white-space:nowrap}
+.alraw{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--line2);font-size:12px;line-height:1.5;overflow:auto;max-height:260px;white-space:pre-wrap;overflow-wrap:anywhere}
+.alsentinel{height:1px}
+.alinv{display:flex;flex-direction:column;gap:2px}
+@media (max-width:720px){
+.alrow{grid-template-columns:auto minmax(0,1fr) auto}
+.alrow .alwhen{grid-column:2/3}
+}
 `;

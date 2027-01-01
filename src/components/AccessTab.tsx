@@ -1,10 +1,12 @@
-// Settings > Access (technical admin only): who can sign in, last active, last device, guest visits,
-// session length, which tabs Navin sees, and initial passwords.
+// Technical admin tabs (Users, Guest visits, Login and sessions, Tab permissions, Passwords, Invites, Email):
+// who can sign in, last active, last device, guest visits, session length, which tabs Navin sees, initial passwords,
+// client invites and email status. Each is its own tab in Settings.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ApiError, request, saveToken, type CloudSession } from '../cloud/api';
 import { Avatar, fmtDate, Icon } from '../ui';
 import { BusyButton } from './Busy';
 import { Callout, Code, Switch } from './setCard';
+import { openActivityFor } from './ActivityLogTab';
 
 interface Device {
     at: number;
@@ -163,6 +165,9 @@ const PeopleCard = ({ data, reload }: { data: Overview; reload: () => void }) =>
                             <div className="accacts">
                                 <button className="btn sm ghost" aria-expanded={open === u.identity} onClick={() => setOpen(open === u.identity ? null : u.identity)}>
                                     {open === u.identity ? 'Hide' : 'Activity'}
+                                </button>
+                                <button className="btn sm ghost" onClick={() => openActivityFor(u.identity)}>
+                                    Full log
                                 </button>
                                 {u.role !== 'tech' && (
                                     <BusyButton className="btn sm ghost" busy={busy === u.identity} busyLabel="Signing outâ€¦" onClick={() => void signOut(u)}>
@@ -535,7 +540,140 @@ const PasswordsCard = () => {
     );
 };
 
-export const AccessTab = () => {
+
+// ---- Client invites ----
+interface InviteRow {
+    id: string;
+    name: string;
+    createdAt: string;
+    emailedAt: string | null;
+    usedAt: string | null;
+    expiresAt: string;
+    status: 'pending' | 'used' | 'expired';
+}
+const InvitesCard = () => {
+    const [d, setD] = useState<{ invites: InviteRow[]; hours: number; canEmail: boolean } | null>(null);
+    const [err, setErr] = useState('');
+    const load = useCallback(() => {
+        setErr('');
+        request<{ invites: InviteRow[]; hours: number; canEmail: boolean }>('/api/access/invites')
+            .then(setD)
+            .catch((e: unknown) => setErr(msg(e)));
+    }, []);
+    useEffect(load, [load]);
+    return (
+        <Card icon="mail" title="Client invites" sub="Sign-in invites Navin made for clients: waiting, opened, or run out. Links and temporary passwords are never stored, so they cannot be shown here.">
+            {err ? (
+                <Failed text={err} retry={load} />
+            ) : !d ? (
+                <Loading />
+            ) : d.invites.length === 0 ? (
+                <p className="muted accempty">No invites have been made yet.</p>
+            ) : (
+                <ul className="acclist">
+                    {d.invites.map((i) => (
+                        <li key={i.id}>
+                            <div className="accrow">
+                                <Avatar name={i.name} size={36} />
+                                <div className="accwho">
+                                    <b>{i.name}</b>
+                                    <small>Made {ago(i.createdAt)}{i.emailedAt ? ` · emailed ${ago(i.emailedAt)}` : ''}</small>
+                                </div>
+                                <span className={`accpill ${i.status === 'used' ? 'good' : 'muted'}`}>{i.status === 'pending' ? 'Waiting' : i.status === 'used' ? 'Opened' : 'Expired'}</span>
+                                <div className="accmeta">
+                                    <span>
+                                        <small>{i.status === 'used' ? 'Opened' : i.status === 'pending' ? 'Runs out' : 'Ran out'}</small>
+                                        {i.status === 'used' && i.usedAt ? when(i.usedAt) : when(i.expiresAt)}
+                                    </span>
+                                </div>
+                                <div className="accacts" />
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <p className="muted accfine">An invite is valid for {d?.hours ?? 72} hours and works once. A newer invite replaces the older one.</p>
+        </Card>
+    );
+};
+
+// ---- Email status ----
+interface EmailInfo {
+    canSend: boolean;
+    google: boolean;
+    smtp: boolean;
+    smtpFrom: string;
+    serverless: boolean;
+}
+interface MailEvent {
+    id: number;
+    at: string;
+    text: string;
+}
+const EmailCard = () => {
+    const [d, setD] = useState<EmailInfo | null>(null);
+    const [sent, setSent] = useState<MailEvent[]>([]);
+    const [failed, setFailed] = useState<MailEvent[]>([]);
+    const [err, setErr] = useState('');
+    const load = useCallback(() => {
+        setErr('');
+        request<EmailInfo>('/api/emails', { timeout: 10000 })
+            .then(setD)
+            .catch((e: unknown) => setErr(msg(e)));
+        request<{ items: MailEvent[] }>('/api/access/activity?type=email_sent&limit=5').then((r) => setSent(r.items)).catch(() => undefined);
+        request<{ items: MailEvent[] }>('/api/access/activity?type=email_failed&limit=5').then((r) => setFailed(r.items)).catch(() => undefined);
+    }, []);
+    useEffect(load, [load]);
+    const list = (title: string, items: MailEvent[], empty: string) => (
+        <div className="accbox">
+            <h4>{title}</h4>
+            {items.length === 0 ? (
+                <p className="muted">{empty}</p>
+            ) : (
+                <ul>
+                    {items.map((x) => (
+                        <li key={x.id}>
+                            <span>{x.text}</span>
+                            <small>{when(x.at)}</small>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+    return (
+        <Card icon="mail" title="Email" sub="Whether Vinner can send email, and the latest emails it sent or failed to send.">
+            {err ? (
+                <Failed text={err} retry={load} />
+            ) : !d ? (
+                <Loading />
+            ) : (
+                <>
+                    <div className="accstats">
+                        <span>
+                            <b>{d.smtp ? 'On' : 'Off'}</b>
+                            <small>Official mail (SMTP)</small>
+                        </span>
+                        <span>
+                            <b>{d.canSend ? 'Ready' : 'Not ready'}</b>
+                            <small>Sending to clients</small>
+                        </span>
+                    </div>
+                    <p className="muted accfine">{d.smtp ? `Sent from ${d.smtpFrom || 'the official address'}.` : 'No official mail address is set up, so mail goes out from Navin\'s Gmail when it is connected.'} Sign-in codes for you always use the official mail.</p>
+                </>
+            )}
+            <div className="accgrid">
+                {list('Recently sent', sent, 'None recorded.')}
+                {list('Recently failed', failed, 'None recorded.')}
+            </div>
+            <p className="muted accfine">Sample emails to clients are sent by Navin from his Emails tab. Nothing is sent from here.</p>
+        </Card>
+    );
+};
+
+// ---- The tabs ----
+/** The shared overview (people, session length, tab permissions), loaded when a tab opens. */
+const useOverview = () => {
     const [data, setData] = useState<Overview | null>(null);
     const [err, setErr] = useState('');
     const load = useCallback(() => {
@@ -547,19 +685,44 @@ export const AccessTab = () => {
             .catch((e: unknown) => setErr(msg(e)));
     }, []);
     useEffect(load, [load]);
-    return (
-        <div className="settings acc">
-            {err && <Failed text={err} retry={load} />}
-            {!data && !err && <Loading />}
-            {data && (
-                <>
-                    <PeopleCard data={data} reload={load} />
-                    <GuestsCard retention={data.retentionDays} />
-                    <SessionCard policy={data.policy} reload={load} />
-                    <TabsCard tabs={data.tabs} reload={load} />
-                </>
-            )}
-            <PasswordsCard />
-        </div>
-    );
+    return { data, err, load };
 };
+const Shell = ({ data, err, load, children }: { data: Overview | null; err: string; load: () => void; children: (d: Overview) => ReactNode }) => (
+    <div className="settings acc">
+        {err && <Failed text={err} retry={load} />}
+        {!data && !err && <Loading />}
+        {data && children(data)}
+    </div>
+);
+export const UsersTab = () => {
+    const o = useOverview();
+    return <Shell {...o}>{(d) => <PeopleCard data={d} reload={o.load} />}</Shell>;
+};
+export const GuestsTab = () => (
+    <div className="settings acc">
+        <GuestsCard retention={90} />
+    </div>
+);
+export const SessionsTab = () => {
+    const o = useOverview();
+    return <Shell {...o}>{(d) => <SessionCard policy={d.policy} reload={o.load} />}</Shell>;
+};
+export const TabPermsTab = () => {
+    const o = useOverview();
+    return <Shell {...o}>{(d) => <TabsCard tabs={d.tabs} reload={o.load} />}</Shell>;
+};
+export const PasswordsTab = () => (
+    <div className="settings acc">
+        <PasswordsCard />
+    </div>
+);
+export const InvitesTab = () => (
+    <div className="settings acc">
+        <InvitesCard />
+    </div>
+);
+export const EmailTab = () => (
+    <div className="settings acc">
+        <EmailCard />
+    </div>
+);

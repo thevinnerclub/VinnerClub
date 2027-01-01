@@ -133,9 +133,9 @@ export const SETTINGS_INDEX: SettingEntry[] = [
         "kw": ""
     },
     {
-        "tab": "connect",
-        "title": "Emails and calendar",
-        "sub": "Automatic emails from your Gmail, and sessions in Google Calendar.",
+        "tab": "emails",
+        "title": "Emails",
+        "sub": "Automatic emails from your Gmail to clients.",
         "in": "",
         "kw": ""
     },
@@ -210,63 +210,63 @@ export const SETTINGS_INDEX: SettingEntry[] = [
         "kw": "requests cancellations payments overdue bell"
     },
     {
-        "tab": "connect",
+        "tab": "emails",
         "title": "Send automatic emails",
         "sub": "Emails from your Gmail to clients with a confirmed email.",
         "in": "Emails from",
         "kw": "gmail mail smtp"
     },
     {
-        "tab": "connect",
+        "tab": "emails",
         "title": "New invoice",
         "sub": "Email the invoice PDF when you create it.",
         "in": "Emails from",
         "kw": "mail invoice"
     },
     {
-        "tab": "connect",
+        "tab": "emails",
         "title": "Receipt when paid",
         "sub": "",
         "in": "Emails from",
         "kw": "mail payment"
     },
     {
-        "tab": "connect",
+        "tab": "emails",
         "title": "Payment reminders",
         "sub": "Due tomorrow, and overdue after 1, 7 and 14 days.",
         "in": "Emails from",
         "kw": "mail overdue due"
     },
     {
-        "tab": "connect",
+        "tab": "emails",
         "title": "Session reminder",
         "sub": "An email a few hours before each session.",
         "in": "Emails from",
         "kw": "mail"
     },
     {
-        "tab": "connect",
+        "tab": "emails",
         "title": "Booked, moved or cancelled",
         "sub": "Email clients when a session changes.",
         "in": "Emails from",
         "kw": "mail reschedule"
     },
     {
-        "tab": "connect",
+        "tab": "calendar",
         "title": "Google Calendar",
         "sub": "Every booked session as an event, with clients invited.",
         "in": "",
         "kw": "calendar google invite events oauth"
     },
     {
-        "tab": "connect",
+        "tab": "calendar",
         "title": "Add booked sessions to calendars",
         "sub": "",
         "in": "Google Calendar",
         "kw": "calendar events"
     },
     {
-        "tab": "connect",
+        "tab": "calendar",
         "title": "Invite the client",
         "sub": "",
         "in": "Google Calendar",
@@ -287,35 +287,35 @@ export const SETTINGS_INDEX: SettingEntry[] = [
         "kw": "name title rename"
     },
     {
-        "tab": "access",
+        "tab": "users",
         "title": "People",
         "sub": "Everyone who can sign in, when they were last active, and the device of their latest sign-in.",
         "in": "",
         "kw": "access users last active device login sign out everywhere activity revoke"
     },
     {
-        "tab": "access",
+        "tab": "guests",
         "title": "Guest visits",
         "sub": "People who opened Vinner without signing in.",
         "in": "",
         "kw": "guests visitors traffic pages browsers retention"
     },
     {
-        "tab": "access",
+        "tab": "logins",
         "title": "Session length",
         "sub": "How long someone stays signed in on a device. Default is 30 days.",
         "in": "",
         "kw": "session validity expiry stay signed in trainer clients hours days"
     },
     {
-        "tab": "access",
-        "title": "Navin's tabs",
+        "tab": "tabperms",
+        "title": "Navin\x27s tabs",
         "sub": "Choose which tabs Navin can open.",
         "in": "",
         "kw": "permissions hide tabs navin trainer switch"
     },
     {
-        "tab": "access",
+        "tab": "passwords",
         "title": "Initial passwords",
         "sub": "Set your own password, and the first password for Navin.",
         "in": "",
@@ -572,5 +572,26 @@ export const SETTINGS_INDEX: SettingEntry[] = [
         "sub": "The app clients get from the About page.",
         "in": "",
         "kw": "download publish"
+    },
+    {
+        "tab": "activity",
+        "title": "Activity log",
+        "sub": "Everything the system recorded, newest first, with filters and CSV export.",
+        "in": "",
+        "kw": "audit log history events sign-ins failed logins invites password changes export csv search"
+    },
+    {
+        "tab": "invites",
+        "title": "Client invites",
+        "sub": "Sign-in invites Navin made for clients: waiting, opened, or run out.",
+        "in": "",
+        "kw": "invite pending used expired link"
+    },
+    {
+        "tab": "mail",
+        "title": "Email",
+        "sub": "Whether Vinner can send email, and the latest emails it sent or failed to send.",
+        "in": "",
+        "kw": "smtp mail status sent failed sample test"
     }
 ];
