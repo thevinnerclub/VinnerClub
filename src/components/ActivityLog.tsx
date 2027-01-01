@@ -1,21 +1,9 @@
-// Settings > System: insights for the technical admin and the activity log (who changed what, and when).
+// Settings > System: insights for the admins (sign-ins, failed sign-ins, backups, changes). The full log is in Settings > Activity log.
 import { useEffect, useState } from 'react';
 import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
-import { Avatar, fmtDay, fmtTime, Icon } from '../ui';
-import { BusyButton, LoadingBlock } from './Busy';
+import { fmtDay, Icon } from '../ui';
 
-type Tone = 'info' | 'good' | 'warn' | 'bad';
-interface Item {
-    id: number;
-    at: string;
-    action: string;
-    text: string;
-    tone: Tone;
-    group: string;
-    who: { name: string; role: string; kind: string };
-    ip: string | null;
-}
 interface Insights {
     signins7: { total: number; admin: number; tech: number; client: number; activeClients: number };
     failed7: { total: number; users: Array<{ k: string; n: number }>; ips: Array<{ k: string; n: number }>; alert: boolean };
@@ -32,45 +20,9 @@ interface Insights {
     logStarts: string | null;
 }
 interface Res {
-    items: Item[];
-    more: boolean;
-    next: number;
     insights: Insights | null;
 }
 
-const FILTERS: Array<[string, string]> = [
-    ['all', 'Everything'],
-    ['changes', 'Changes'],
-    ['data', 'Backups and restores'],
-    ['signin', 'Sign-ins'],
-    ['security', 'Security'],
-];
-const ICON: Record<string, string> = {
-    login: 'user',
-    login_failed: 'lock',
-    maintenance_on: 'lock',
-    maintenance_scheduled: 'clock',
-    maintenance_off: 'check',
-    video_policy: 'video',
-    roles: 'users',
-    replace: 'repeat',
-    import: 'repeat',
-    export: 'clipboard',
-    client_login: 'lock',
-    client_added: 'plus',
-    client_removed: 'trash',
-    security_alert: 'flame',
-    security_settings: 'lock',
-};
-const ago = (iso: string) => {
-    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-    if (m < 1) return 'just now';
-    if (m < 60) return `${m} min ago`;
-    const h = Math.round(m / 60);
-    if (h < 24) return `${h} h ago`;
-    const d = Math.round(h / 24);
-    return d === 1 ? 'yesterday' : `${d} days ago`;
-};
 const KIND_NAMES: Record<string, string> = { sessions: 'sessions', clients: 'clients', logs: 'workout logs', weights: 'weigh-ins', invoices: 'invoices', templates: 'templates', library: 'exercises', announcements: 'messages', settings: 'settings', expenses: 'expenses' };
 
 const Tile = ({ label, value, sub, tone, children }: { label: string; value: string; sub?: string; tone?: 'good' | 'warn' | 'bad'; children?: React.ReactNode }) => (
@@ -84,48 +36,24 @@ const Tile = ({ label, value, sub, tone, children }: { label: string; value: str
 
 export const ActivityPanel = () => {
     const { state } = useStore();
-    const [type, setType] = useState('all');
-    const [items, setItems] = useState<Item[]>([]);
     const [ins, setIns] = useState<Insights | null>(null);
-    const [more, setMore] = useState(false);
-    const [next, setNext] = useState(0);
     const [err, setErr] = useState('');
-    const [busy, setBusy] = useState(false);
-    const load = async (t: string, before = 0) => {
-        setBusy(true);
-        try {
-            const r = await request<Res>(`/api/activity?type=${t}${before ? `&before=${before}` : ''}`, { timeout: 15000 });
-            setItems((x) => (before ? [...x, ...r.items] : r.items));
-            if (r.insights) setIns(r.insights);
-            setMore(r.more);
-            setNext(r.next);
-            setErr('');
-        } catch (e) {
-            setErr(e instanceof ApiError ? e.message : String(e));
-        } finally {
-            setBusy(false);
-        }
-    };
     useEffect(() => {
-        void load(type);
-    }, [type]);
-
+        request<Res>('/api/activity?type=all', { timeout: 15000 })
+            .then((r) => {
+                if (r.insights) setIns(r.insights);
+                setErr('');
+            })
+            .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : String(e)));
+    }, []);
     const i = ins;
     const peak = i ? Math.max(1, ...i.hours) : 1;
     const busiest = i ? i.hours.indexOf(Math.max(...i.hours)) : -1;
     const hr = (h: number) => `${((h + 11) % 12) + 1} ${h < 12 ? 'am' : 'pm'}`;
     const kinds = i ? Object.entries(i.changes7.kinds).sort((a, b) => b[1] - a[1]).slice(0, 3) : [];
-    // group the log by day
-    const days: Array<[string, Item[]]> = [];
-    for (const x of items) {
-        const d = fmtDay(x.at);
-        const last = days[days.length - 1];
-        if (last && last[0] === d) last[1].push(x);
-        else days.push([d, [x]]);
-    }
-
     return (
         <div className="actpanel">
+            {err && <p style={{ color: 'var(--bad)' }}>{err}</p>}
             {i && (
                 <section className="syscard" style={{ marginTop: 12 }}>
                     <h3><Icon name="trendup" size={16} /> Insights · last 7 days</h3>
@@ -181,46 +109,7 @@ export const ActivityPanel = () => {
                 </section>
             )}
 
-            <section className="syscard" style={{ marginTop: 12 }}>
-                <h3><Icon name="clock" size={16} /> Activity log</h3>
-                <div className="actfilters" role="group" aria-label="Show">
-                    {FILTERS.map(([k, l]) => (
-                        <button key={k} className={`chip${type === k ? ' on' : ''}`} aria-pressed={type === k} onClick={() => setType(k)}>{l}</button>
-                    ))}
-                    <button className="btn sm ghost" style={{ marginLeft: 'auto' }} onClick={() => void load(type)} disabled={busy}><Icon name="repeat" size={13} /> Refresh</button>
-                </div>
-                {err && <p style={{ color: 'var(--bad)' }}>{err}</p>}
-                {!items.length && !busy && !err && <p className="muted">Nothing recorded yet.</p>}
-                {!items.length && busy && !err && <LoadingBlock label="Loading activity…" rows={3} />}
-                {days.map(([d, list]) => (
-                    <div key={d} className="actday">
-                        <div className="actdayh">{d}</div>
-                        <ul className="actlist">
-                            {list.map((x) => (
-                                <li key={x.id} className={`t-${x.tone}`}>
-                                    <span className="acticon"><Icon name={ICON[x.action] ?? 'grid'} size={14} /></span>
-                                    {x.action === 'login_failed' ? <span className="actnoav" /> : <Avatar name={x.who.name} size={26} />}
-                                    <div className="acttext">
-                                        <span>
-                                            {x.action !== 'login_failed' && <b>{x.who.name} </b>}
-                                            {x.action !== 'login_failed' && x.who.role && <span className="actrole">{x.who.role}</span>} {x.text}
-                                        </span>
-                                        <small>
-                                            {fmtTime(x.at)} · {ago(x.at)}
-                                            {x.ip ? ` · ${x.ip}` : ''}
-                                        </small>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                ))}
-                {more && (
-                    <BusyButton className="btn sm" busy={busy} busyLabel="Loading…" onClick={() => void load(type, next)} style={{ marginTop: 8 }}>
-                        Show older
-                    </BusyButton>
-                )}
-            </section>
+
         </div>
     );
 };
@@ -237,20 +126,4 @@ export const activityCss = `
 .actlists{display:flex;flex-direction:column;gap:12px}
 .actlists ul{list-style:none;margin:4px 0 0;padding:0;font-size:13px;display:flex;flex-direction:column;gap:3px}
 .actlists code{font-size:12px;background:var(--line2);padding:1px 6px;border-radius:5px}
-.actfilters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-.actday+.actday{margin-top:8px}
-.actdayh{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 0 4px;position:sticky;top:0;background:var(--surface)}
-.actlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.actlist li{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line2);min-width:0}
-.actlist li:last-child{border-bottom:0}
-.acticon{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--line2);color:var(--muted)}
-.actlist li.t-good .acticon{background:var(--good-soft,#E6F4EA);color:var(--good)}
-.actlist li.t-warn .acticon{background:var(--warn-soft,#FFF4D6);color:#9A6700}
-.actlist li.t-bad .acticon{background:var(--bad-soft,#FDECEA);color:var(--bad)}
-.actnoav{width:26px;height:26px;flex:none}
-.acttext{display:flex;flex-direction:column;min-width:0;font-size:13.5px}
-.acttext>span{overflow-wrap:anywhere}
-.acttext small{font-size:12px;color:var(--muted)}
-.actrole{font-size:11px;font-weight:700;padding:0 6px;border-radius:99px;background:var(--line2);color:var(--muted);margin-right:2px}
-@media (max-width:640px){.actlist li{align-items:flex-start}.actnoav,.actlist .avatar{display:none}}
 `;

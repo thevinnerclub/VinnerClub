@@ -4,6 +4,7 @@ import { ApiError, request } from '../cloud/api';
 import { iceMode, iceServers } from '../video/config';
 import { useStore } from '../store';
 import { ActivityPanel, activityCss } from './ActivityLog';
+import { openActivityFor } from './ActivityLogTab';
 import { SecurityAlerts, securityCss } from './SecurityAlerts';
 import { Icon } from '../ui';
 import { BusyButton, LoadingBlock } from './Busy';
@@ -265,6 +266,13 @@ export const SystemPage = () => {
                     <style>{activityCss + securityCss}</style>
                     {auth?.kind === 'tech' && <SecurityAlerts />}
                     <ActivityPanel />
+                    {auth?.kind === 'tech' && (
+                        <p style={{ marginTop: 12 }}>
+                            <button className="btn sm ghost" onClick={() => openActivityFor('')}>
+                                <Icon name="clock" size={13} /> Open Activity log
+                            </button>
+                        </p>
+                    )}
                 </>
             )}
         </div>

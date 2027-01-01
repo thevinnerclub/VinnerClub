@@ -395,7 +395,7 @@ const TABS: TabDef[] = [
     { id: 'logins', label: 'Login and sessions', icon: 'repeat', group: 'coach', section: 'security', techOnly: true, sub: 'How long each role stays signed in, and how your own sign-in works.' },
     { id: 'tabperms', label: 'Tab permissions', icon: 'eyeoff', group: 'coach', section: 'security', techOnly: true, sub: 'Choose which tabs Navin can open.' },
     { id: 'passwords', label: 'Passwords', icon: 'lock', group: 'coach', section: 'security', techOnly: true, sub: 'Your own password and the first password for Navin.' },
-    { id: 'system', label: 'System health', icon: 'grid', group: 'tech', section: 'monitor', sub: 'Server, database, maintenance mode, activity log and security.' },
+    { id: 'system', label: 'System health', icon: 'grid', group: 'tech', section: 'monitor', sub: 'Server, database, maintenance mode, insights and security.' },
     { id: 'activity', label: 'Activity log', icon: 'clock', group: 'coach', section: 'monitor', techOnly: true, sub: 'Everything that was recorded: sign-ins, invites, password and permission changes, emails and data edits.' },
     { id: 'metrics', label: 'Metrics', icon: 'chart', group: 'tech', section: 'monitor', techOnly: true, sub: 'Usage across logins, clients, calls, emails and errors.' },
     { id: 'performance', label: 'Performance', icon: 'trendup', group: 'tech', section: 'monitor', sub: 'How fast Vinner loads for people.' },
