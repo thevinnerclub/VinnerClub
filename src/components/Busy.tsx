@@ -4,9 +4,16 @@
 import { useEffect, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { getPending, subscribePending } from '../cloud/api';
 import { Logo } from '../brand';
+import { loadSession } from '../auth';
 /** How long before we say the server may be waking up (Neon's free tier sleeps when idle). */
 export const SLOW_MS = 4000;
-export const SLOW_HINT = 'Still working. The server may be waking up, this can take up to 30 seconds.';
+const STAFF_HINT = 'Still working. The server may be waking up, this can take up to 30 seconds.';
+const CLIENT_HINT = 'Still loading. Thanks for waiting.';
+/** Server talk (waking up) only for Amit and Navin; clients and signed-out visitors get a plain line. */
+export const slowHint = () => {
+    const k = loadSession()?.kind;
+    return k === 'tech' || k === 'admin' ? STAFF_HINT : CLIENT_HINT;
+};
 /** True once `active` has lasted `ms`. */
 export const useSlow = (active: boolean, ms = SLOW_MS) => {
     const [slow, setSlow] = useState(false);
@@ -27,7 +34,7 @@ export const VLoader = ({ size = 18, label }: { size?: number; label?: string })
 export const SlowHint = ({ show }: { show: boolean }) =>
     show ? (
         <span className="busyhint" role="status" style={{ fontSize: 12.5, opacity: 0.8, flexBasis: '100%' }}>
-            {SLOW_HINT}
+            {slowHint()}
         </span>
     ) : null;
 type BusyButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -62,7 +69,7 @@ export const LoadingBlock = ({ label = 'Loading', rows = 3 }: { label?: string; 
                     <i key={i} />
                 ))}
             </div>
-            {slow && <p className="busyhint">{SLOW_HINT}</p>}
+            {slow && <p className="busyhint">{slowHint()}</p>}
         </div>
     );
 };
@@ -72,7 +79,7 @@ export const InlineLoading = ({ label = 'Loading' }: { label?: string }) => {
     return (
         <span className="busyinline" role="status" aria-busy="true">
             <VLoader size={16} /> {label}
-            {slow && <span className="busyhint"> {SLOW_HINT}</span>}
+            {slow && <span className="busyhint"> {slowHint()}</span>}
         </span>
     );
 };
@@ -123,7 +130,7 @@ export const GlobalBusy = () => {
                     ) : (
                         <>
                             <VLoader size={22} />
-                            <span>{slow ? SLOW_HINT : 'Working…'}</span>
+                            <span>{slow ? slowHint() : 'Working…'}</span>
                         </>
                     )}
                 </div>
@@ -149,7 +156,7 @@ export const FullLoader = ({ label = 'Loading', delay = 0 }: { label?: string; d
             <div>
                 <Logo size={72} motion="loop" title="Vinner" />
                 <p style={{ margin: '14px 0 0' }}>{label}</p>
-                {slow && <p style={{ margin: '6px auto 0', fontSize: 13.5, maxWidth: 340, color: '#AFBAD0' }}>{SLOW_HINT}</p>}
+                {slow && <p style={{ margin: '6px auto 0', fontSize: 13.5, maxWidth: 340, color: '#AFBAD0' }}>{slowHint()}</p>}
             </div>
         </div>
     );

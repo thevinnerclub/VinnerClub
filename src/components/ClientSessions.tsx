@@ -29,7 +29,7 @@ const timeOf = (ms: number) => fmtTime(new Date(ms).toISOString());
 export const JoinStatus = ({ js, coach, offline }: { js: JoinState; coach: string; offline?: boolean }) => {
     const waitQuote = useRotatingQuote(QUOTES.waiting(coach));
     const text: Record<JoinState, string> = {
-        connecting: offline ? "Can't reach the call server. Retrying." : 'Checking whether your session has started',
+        connecting: offline ? 'Reconnecting. One moment.' : 'Checking whether your session has started',
         waiting: `Waiting for ${coach} to start the session. You can join as soon as it starts.`,
         open: `${coach} has started the session. You can join now.`,
         over: "This session's time is over, so joining is closed.",
@@ -80,30 +80,30 @@ export const ClientSessions = ({ clientId }: { clientId: string }) => {
     return (
         <>
             {look.showBanner && (
-            <Hero
-                foldKey={look.bannerSeconds > 0 ? `client-${clientId}` : undefined}
-                foldMs={[(look.bannerSeconds + 40) * 1000, look.bannerSeconds * 1000]}
-                phoneBar
-                scene={look.workoutCard ? <ReelCard {...clientReel(state, current, isOpen)} /> : null}
-                art="runner"
-                kicker={todayLabel()}
-                title={heroTitle(client?.name.split(' ')[0] ?? 'champ', look.funCopy ? client?.gender : undefined)}
-                sub={
-                    isOpen
-                        ? `${coach} has started your session. Jump in.`
-                        : current
-                          ? `Next up: ${fmtDay(current.start)} at ${fmtTime(current.start)}`
-                          : `${coach} will book your next session soon`
-                }
-                quote={quoteOfDay(look.funCopy ? client?.gender : undefined)}
-                countdownTo={!isOpen && current ? current.start : undefined}
-                countdownLabel="Next session starts in"
-                chips={[
-                    { icon: 'flame', value: streakFor(state, clientId).weeks, label: 'week streak' },
-                    { icon: 'clipboard', value: state.logs.filter((l) => l.clientId === clientId).length, label: 'workouts logged' },
-                    { icon: 'award', value: personalBests(state.logs, clientId).length, label: 'personal bests' },
-                ]}
-            />
+                <Hero
+                    foldKey={look.bannerSeconds > 0 ? `client-${clientId}` : undefined}
+                    foldMs={[(look.bannerSeconds + 40) * 1000, look.bannerSeconds * 1000]}
+                    phoneBar
+                    scene={look.workoutCard ? <ReelCard {...clientReel(state, current, isOpen)} /> : null}
+                    art="runner"
+                    kicker={todayLabel()}
+                    title={heroTitle(client?.name.split(' ')[0] ?? 'champ', look.funCopy ? client?.gender : undefined)}
+                    sub={
+                        isOpen
+                            ? `${coach} has started your session. Jump in.`
+                            : current
+                                ? `Next up: ${fmtDay(current.start)} at ${fmtTime(current.start)}`
+                                : `${coach} will book your next session soon`
+                    }
+                    quote={quoteOfDay(look.funCopy ? client?.gender : undefined)}
+                    countdownTo={!isOpen && current ? current.start : undefined}
+                    countdownLabel="Next session starts in"
+                    chips={[
+                        { icon: 'flame', value: streakFor(state, clientId).weeks, label: 'week streak' },
+                        { icon: 'clipboard', value: state.logs.filter((l) => l.clientId === clientId).length, label: 'workouts logged' },
+                        { icon: 'award', value: personalBests(state.logs, clientId).length, label: 'personal bests' },
+                    ]}
+                />
             )}
             {look.welcomeNote.trim() && (
                 <div className="coachnote" role="note">
@@ -124,136 +124,142 @@ export const ClientSessions = ({ clientId }: { clientId: string }) => {
                 {...layoutP}
                 blocks={[
                     { id: 'messages', label: 'Messages from your coach', node: <ClientAnnouncements clientId={clientId} /> },
-                    { id: 'streak', label: 'Training streak', node: (
-                        <>
-                    <StreakCard clientId={clientId} />
-                        </>
-                    ) },
-                    { id: 'next', label: 'Next session and coming up', node: (
-                        <>
-                    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'start' }}>
-                        <div className="card" style={{ padding: 16 }}>
-                            <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>{isOpen ? 'Happening now' : 'Next session'}</div>
-                            {current || isOpen ? (
-                                <>
-                                    <div className="row" style={{ justifyContent: 'space-between' }}>
-                                        <h2>{tpl?.name ?? `Session with ${coach}`}</h2>
-                                        {isOpen ? (
-                                            <Badge tone="acc">
-                                                <span className="livedot" /> Live
-                                            </Badge>
-                                        ) : tpl ? (
-                                            <Badge tone="neutral">{tpl.focus}</Badge>
-                                        ) : null}
-                                    </div>
-                                    <div className="num" style={{ marginTop: 4 }}>
-                                        {isOpen && rs
-                                            ? `Started ${timeOf(rs.startedAt)} · ends ${timeOf(rs.endsAt)}`
-                                            : current
-                                              ? `${fmtDay(current.start)} · ${fmtTime(current.start)} · ${current.durationMin} min`
-                                              : ''}
-                                    </div>
-                                    {current && current.status === 'scheduled' && !isOpen && <ChangeNote s={current} coach={coach} />}
-                                    <JoinStatus js={js} coach={coach} offline={calls.signalStatus === 'reconnecting'} />
-                                    <div className="row nextacts" style={{ marginTop: 12 }}>
-                                        <BusyButton className="btn primary" disabled={!isOpen} busy={calls.mediaState === 'starting'} busyLabel="Starting camera…" onClick={() => void calls.openClientCall()}>
-                                            <Icon name="video" size={16} /> Join video call
-                                        </BusyButton>
-                                        {isOpen && <span className="muted" style={{ fontSize: 13 }}>Opens here in Vinner with your camera and microphone</span>}
-                                        {!isOpen && current && current.status === 'scheduled' && (
+                    {
+                        id: 'streak', label: 'Training streak', node: (
+                            <>
+                                <StreakCard clientId={clientId} />
+                            </>
+                        )
+                    },
+                    {
+                        id: 'next', label: 'Next session and coming up', node: (
+                            <>
+                                <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'start' }}>
+                                    <div className="card" style={{ padding: 16 }}>
+                                        <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>{isOpen ? 'Happening now' : 'Next session'}</div>
+                                        {current || isOpen ? (
                                             <>
-                                                {current.request?.status !== 'pending' && (
-                                                    <button className="btn ghost" onClick={() => setAct({ kind: 'move', s: current })}>
-                                                        <Icon name="repeat" size={15} /> Reschedule
-                                                    </button>
+                                                <div className="row" style={{ justifyContent: 'space-between' }}>
+                                                    <h2>{tpl?.name ?? `Session with ${coach}`}</h2>
+                                                    {isOpen ? (
+                                                        <Badge tone="acc">
+                                                            <span className="livedot" /> Live
+                                                        </Badge>
+                                                    ) : tpl ? (
+                                                        <Badge tone="neutral">{tpl.focus}</Badge>
+                                                    ) : null}
+                                                </div>
+                                                <div className="num" style={{ marginTop: 4 }}>
+                                                    {isOpen && rs
+                                                        ? `Started ${timeOf(rs.startedAt)} · ends ${timeOf(rs.endsAt)}`
+                                                        : current
+                                                            ? `${fmtDay(current.start)} · ${fmtTime(current.start)} · ${current.durationMin} min`
+                                                            : ''}
+                                                </div>
+                                                {current && current.status === 'scheduled' && !isOpen && <ChangeNote s={current} coach={coach} />}
+                                                <JoinStatus js={js} coach={coach} offline={calls.signalStatus === 'reconnecting'} />
+                                                <div className="row nextacts" style={{ marginTop: 12 }}>
+                                                    <BusyButton className="btn primary" disabled={!isOpen} busy={calls.mediaState === 'starting'} busyLabel="Starting camera…" onClick={() => void calls.openClientCall()}>
+                                                        <Icon name="video" size={16} /> Join video call
+                                                    </BusyButton>
+                                                    {isOpen && <span className="muted" style={{ fontSize: 13 }}>Opens here in Vinner with your camera and microphone</span>}
+                                                    {!isOpen && current && current.status === 'scheduled' && (
+                                                        <>
+                                                            {current.request?.status !== 'pending' && (
+                                                                <button className="btn ghost" onClick={() => setAct({ kind: 'move', s: current })}>
+                                                                    <Icon name="repeat" size={15} /> Reschedule
+                                                                </button>
+                                                            )}
+                                                            <button className="btn ghost danger" onClick={() => setAct({ kind: 'cancel', s: current })}>
+                                                                Cancel
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                                {tpl && (
+                                                    <div style={{ borderTop: '1px solid var(--line2)', marginTop: 14, paddingTop: 10 }}>
+                                                        <h3 style={{ marginBottom: 6 }}>Workout plan</h3>
+                                                        {tpl.exercises.map((e, i) => (
+                                                            <div key={e.id} className="row planrow" style={{ justifyContent: 'space-between', padding: '6px 0', borderTop: i ? '1px solid var(--line2)' : 0 }}>
+                                                                <span className="row" style={{ gap: 10, flexWrap: 'nowrap', minWidth: 0 }}>
+                                                                    <ExerciseMedia file={mediaFor(state.library, e)} name={e.name} size={40} />
+                                                                    <span>
+                                                                        {i + 1}. {e.name}
+                                                                    </span>
+                                                                </span>
+                                                                <span className="num muted" style={{ fontSize: 13 }}>
+                                                                    {e.sets} × {e.reps}{e.load && !/bodyweight/i.test(e.load) ? ` · ${e.load}` : ''}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
                                                 )}
-                                                <button className="btn ghost danger" onClick={() => setAct({ kind: 'cancel', s: current })}>
-                                                    Cancel
-                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                {(js === 'ended' || js === 'over') && <JoinStatus js={js} coach={coach} />}
+                                                <div className="askcta">
+                                                    <span>
+                                                        <b>No more sessions booked</b>
+                                                        <small>Want one? Tell {coach.split(' ')[0]} why and when suits you, and he'll book it.</small>
+                                                    </span>
+                                                    <button className="btn primary" onClick={() => setAsking(true)}>
+                                                        <Icon name="plus" size={15} /> Ask for a session
+                                                    </button>
+                                                </div>
                                             </>
                                         )}
                                     </div>
-                                    {tpl && (
-                                        <div style={{ borderTop: '1px solid var(--line2)', marginTop: 14, paddingTop: 10 }}>
-                                            <h3 style={{ marginBottom: 6 }}>Workout plan</h3>
-                                            {tpl.exercises.map((e, i) => (
-                                                <div key={e.id} className="row planrow" style={{ justifyContent: 'space-between', padding: '6px 0', borderTop: i ? '1px solid var(--line2)' : 0 }}>
-                                                    <span className="row" style={{ gap: 10, flexWrap: 'nowrap', minWidth: 0 }}>
-                                                        <ExerciseMedia file={mediaFor(state.library, e)} name={e.name} size={40} />
-                                                        <span>
-                                                            {i + 1}. {e.name}
-                                                        </span>
-                                                    </span>
-                                                    <span className="num muted" style={{ fontSize: 13 }}>
-                                                        {e.sets} × {e.reps}{e.load && !/bodyweight/i.test(e.load) ? ` · ${e.load}` : ''}
+                                    <div className="card" style={{ padding: 16 }}>
+                                        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+                                            <h3>Coming up</h3>
+                                            <span className="row" style={{ gap: 6 }}>
+                                                <button className="btn sm" onClick={() => setAsking(true)}>
+                                                    <Icon name="plus" size={14} /> Ask for a session
+                                                </button>
+                                                <button className="btn sm" onClick={() => setSchedPdf(true)}>
+                                                    <Icon name="copy" size={14} /> Schedule PDF
+                                                </button>
+                                            </span>
+                                        </div>
+                                        {upcoming.length ? (
+                                            upcoming.map((s, i) => (
+                                                <div key={s.id} className="upitem" style={{ borderTop: i ? '1px solid var(--line2)' : 0 }}>
+                                                    <div style={{ minWidth: 0, flex: 1 }}>
+                                                        <b className="num">{when(s.start)}</b>
+                                                        <div className="muted" style={{ fontSize: 12.5 }}>
+                                                            {sessionPlan(state, s)?.name ?? 'Workout'} · {s.durationMin} min
+                                                        </div>
+                                                        <ChangeNote s={s} coach={coach} compact />
+                                                    </div>
+                                                    <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                                                        {s.request?.status !== 'pending' && (
+                                                            <button className="btn sm ghost" onClick={() => setAct({ kind: 'move', s })}>
+                                                                Move
+                                                            </button>
+                                                        )}
+                                                        <button className="btn sm ghost danger" onClick={() => setAct({ kind: 'cancel', s })}>
+                                                            Cancel
+                                                        </button>
                                                     </span>
                                                 </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </>
-                            ) : (
-                                <>
-                                    {(js === 'ended' || js === 'over') && <JoinStatus js={js} coach={coach} />}
-                                    <div className="askcta">
-                                        <span>
-                                            <b>No more sessions booked</b>
-                                            <small>Want one? Tell {coach.split(' ')[0]} why and when suits you, and he'll book it.</small>
-                                        </span>
-                                        <button className="btn primary" onClick={() => setAsking(true)}>
-                                            <Icon name="plus" size={15} /> Ask for a session
-                                        </button>
+                                            ))
+                                        ) : (
+                                            <div className="empty" style={{ padding: '12px 0' }}>Nothing else booked yet. Ask {coach.split(' ')[0]} for one, or he'll add your next sessions.</div>
+                                        )}
+                                        <MyAsks clientId={clientId} />
                                     </div>
-                                </>
-                            )}
-                        </div>
-                        <div className="card" style={{ padding: 16 }}>
-                            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-                                <h3>Coming up</h3>
-                                <span className="row" style={{ gap: 6 }}>
-                                    <button className="btn sm" onClick={() => setAsking(true)}>
-                                        <Icon name="plus" size={14} /> Ask for a session
-                                    </button>
-                                    <button className="btn sm" onClick={() => setSchedPdf(true)}>
-                                        <Icon name="copy" size={14} /> Schedule PDF
-                                    </button>
-                                </span>
-                            </div>
-                            {upcoming.length ? (
-                                upcoming.map((s, i) => (
-                                    <div key={s.id} className="upitem" style={{ borderTop: i ? '1px solid var(--line2)' : 0 }}>
-                                        <div style={{ minWidth: 0, flex: 1 }}>
-                                            <b className="num">{when(s.start)}</b>
-                                            <div className="muted" style={{ fontSize: 12.5 }}>
-                                                {sessionPlan(state, s)?.name ?? 'Workout'} · {s.durationMin} min
-                                            </div>
-                                            <ChangeNote s={s} coach={coach} compact />
-                                        </div>
-                                        <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-                                            {s.request?.status !== 'pending' && (
-                                                <button className="btn sm ghost" onClick={() => setAct({ kind: 'move', s })}>
-                                                    Move
-                                                </button>
-                                            )}
-                                            <button className="btn sm ghost danger" onClick={() => setAct({ kind: 'cancel', s })}>
-                                                Cancel
-                                            </button>
-                                        </span>
-                                    </div>
-                                ))
-                            ) : (
-                                <div className="empty" style={{ padding: '12px 0' }}>Nothing else booked yet. Ask {coach.split(' ')[0]} for one, or he'll add your next sessions.</div>
-                            )}
-                            <MyAsks clientId={clientId} />
-                        </div>
-                    </div>
-                        </>
-                    ) },
-                    { id: 'history', label: 'Session history', node: (
-                        <>
-                    <SessionHistory clientId={clientId} />
-                        </>
-                    ) },
+                                </div>
+                            </>
+                        )
+                    },
+                    {
+                        id: 'history', label: 'Session history', node: (
+                            <>
+                                <SessionHistory clientId={clientId} />
+                            </>
+                        )
+                    },
                 ]}
             />
             <style>{askCss}</style>

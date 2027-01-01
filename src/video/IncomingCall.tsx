@@ -354,6 +354,8 @@ export const AlertsPrompt = () => {
     const on = cloud ? pushIsOn() : perm === 'granted';
     if ((on && res !== 'on') || res === 'local-on') return null;
     if (!cloud && perm !== 'default') return null;
+    // Server-side setup is not the client's business: no prompt, no "not set up" text
+    if (res === 'noserver') return null;
     const first = state.trainer.name.split(' ')[0];
     const hide = () => {
         setHidden(true);
@@ -402,12 +404,12 @@ export const AlertsPrompt = () => {
                     {res === 'on'
                         ? 'A test alert is on its way.'
                         : homescreen
-                          ? 'On iPhone, first add Vinner to your Home Screen: tap Share, then Add to Home Screen. Open it from there and turn alerts on.'
-                          : res && msg[res as PushResult]
-                            ? msg[res as PushResult]
-                            : cloud
-                              ? "So you don't miss a session, even when Vinner is closed or your phone is locked."
-                              : "So you don't miss an instant session, even when Vinner is in the background."}
+                            ? 'On iPhone, first add Vinner to your Home Screen: tap Share, then Add to Home Screen. Open it from there and turn alerts on.'
+                            : res && msg[res as PushResult]
+                                ? msg[res as PushResult]
+                                : cloud
+                                    ? "So you don't miss a session, even when Vinner is closed or your phone is locked."
+                                    : "So you don't miss an instant session, even when Vinner is in the background."}
                 </small>
             </span>
             {res !== 'on' && (

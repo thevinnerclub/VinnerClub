@@ -10,7 +10,7 @@ import { DATA_MODE } from './cloud/config';
 import { clearCache, CloudSync, type SyncInfo } from './cloud/sync';
 import { disablePush } from './cloud/push';
 import { Logo } from './ui';
-import { SLOW_HINT, useSlow } from './components/Busy';
+import { slowHint, useSlow } from './components/Busy';
 import { PhotoCtx } from './photos';
 import { buildSeed, migrateState, tidySessions, type AppState, type Client, type Template } from './data';
 
@@ -133,7 +133,7 @@ const BootScreen = ({ message, error, onRetry, onSignOut }: { message: string; e
                     <Logo size={72} motion={error ? undefined : 'loop'} title="Vinner" />
                 </div>
                 <p style={{ marginTop: 14, fontSize: 15 }}>{message}</p>
-                {slow && <p style={{ color: '#AFBAD0', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{SLOW_HINT}</p>}
+                {slow && <p style={{ color: '#AFBAD0', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{slowHint()}</p>}
                 {error && <p style={{ color: '#fca5a5', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{error}</p>}
                 {onRetry && (
                     <button style={btnStyle} onClick={onRetry}>
@@ -576,23 +576,35 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
         [state.templates, role],
     );
 
-    const saveLabel = !cloud
-        ? persisted
-            ? 'Saved in this browser'
-            : 'Changes kept for this visit'
-        : !sync || sync.status === 'loading'
-            ? 'Connecting to the database'
-            : sync.status === 'saving'
-                ? 'Saving'
-                : sync.status === 'offline'
-                    ? 'Offline, changes will sync'
-                    : sync.status === 'error'
-                        ? 'Sync problem, retrying'
-                        : db === 'neon'
-                            ? 'Synced to Neon'
-                            : db === 'file'
-                                ? 'Saved on the server'
-                                : 'Synced to the database';
+    const saveLabel =
+        cloud && role.kind === 'client'
+            ? // Clients get plain wording, no database or server names
+            !sync || sync.status === 'loading'
+                ? 'Loading'
+                : sync.status === 'saving'
+                    ? 'Saving'
+                    : sync.status === 'offline'
+                        ? 'Offline, changes will sync'
+                        : sync.status === 'error'
+                            ? 'Reconnecting'
+                            : 'Saved'
+            : !cloud
+                ? persisted
+                    ? 'Saved in this browser'
+                    : 'Changes kept for this visit'
+                : !sync || sync.status === 'loading'
+                    ? 'Connecting to the database'
+                    : sync.status === 'saving'
+                        ? 'Saving'
+                        : sync.status === 'offline'
+                            ? 'Offline, changes will sync'
+                            : sync.status === 'error'
+                                ? 'Sync problem, retrying'
+                                : db === 'neon'
+                                    ? 'Synced to Neon'
+                                    : db === 'file'
+                                        ? 'Saved on the server'
+                                        : 'Synced to the database';
 
     const value: Store = {
         state,
