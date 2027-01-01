@@ -26,19 +26,28 @@ export interface CloudSession {
     expiresAt: number;
 }
 
+// A kept sign-in lives in localStorage; one made without "Keep me signed in" lives in sessionStorage (gone when the browser closes).
 const read = (k: string) => {
     try {
-        return window.localStorage.getItem(k);
+        return window.localStorage.getItem(k) ?? window.sessionStorage.getItem(k);
     } catch {
         return null;
     }
 };
-const write = (k: string, v: string | null) => {
+const write = (k: string, v: string | null, keep = true) => {
     try {
-        if (v === null) window.localStorage.removeItem(k);
-        else window.localStorage.setItem(k, v);
+        window.localStorage.removeItem(k);
+        window.sessionStorage.removeItem(k);
+        if (v !== null) (keep ? window.localStorage : window.sessionStorage).setItem(k, v);
     } catch {
         // storage unavailable: the sign-in lasts for this visit only
+    }
+};
+const isKept = () => {
+    try {
+        return window.localStorage.getItem(TOKEN_KEY) !== null || window.sessionStorage.getItem(TOKEN_KEY) === null;
+    } catch {
+        return true;
     }
 };
 
@@ -52,15 +61,39 @@ export const getCloudSession = (): CloudSession | null => {
         return null;
     }
 };
-export const saveToken = (token: string, session: CloudSession) => {
+/** `keep` defaults to however this device was signed in before, so a renewal keeps the choice. */
+export const saveToken = (token: string, session: CloudSession, keep: boolean = isKept()) => {
     memToken = token;
-    write(TOKEN_KEY, token);
-    write(SESSION_KEY, JSON.stringify(session));
+    write(TOKEN_KEY, token, keep);
+    write(SESSION_KEY, JSON.stringify(session), keep);
 };
 export const clearToken = () => {
     memToken = null;
     write(TOKEN_KEY, null);
     write(SESSION_KEY, null);
+    try {
+        document.cookie = 'hybrix_in=; Path=/; Max-Age=0'; // the server clears the session cookie itself when it gets the sign-out
+    } catch {
+        // no cookies here
+    }
+};
+/** The server sets a readable `hybrix_in` marker with the session cookie, so a cookie sign-in is only asked about when one may exist. */
+export const hasSessionHint = () => {
+    try {
+        return /(?:^|;\s*)hybrix_in=1/.test(document.cookie);
+    } catch {
+        return false;
+    }
+};
+/** Signed in by cookie but the saved token is gone: ask the server and save a fresh token. */
+export const restoreSession = async (): Promise<boolean> => {
+    try {
+        const r = await request<{ token: string; session: CloudSession; remember?: boolean }>('/api/auth/me', { auth: false, timeout: 10000 });
+        saveToken(r.token, r.session, r.remember !== false);
+        return true;
+    } catch {
+        return false;
+    }
 };
 export const TOKEN_STORAGE_KEY = TOKEN_KEY;
 
@@ -94,7 +127,7 @@ export async function request<T>(path: string, opts: { method?: 'GET' | 'POST'; 
 async function requestInner<T>(path: string, opts: { method?: 'GET' | 'POST'; body?: unknown; timeout?: number; auth?: boolean }): Promise<T> {
     const ctl = new AbortController();
     const t = window.setTimeout(() => ctl.abort(), opts.timeout ?? 20000);
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { 'x-hybrix-csrf': '1' }; // the server only takes cookie sign-ins with this header (a foreign page cannot send it)
     if (opts.body !== undefined) headers['content-type'] = 'application/json';
     const token = opts.auth === false ? null : getToken();
     if (token) headers.authorization = `Bearer ${token}`;

@@ -62,6 +62,30 @@ export const readToken = (secret, token) => {
         return null;
     }
 };
+// ---- Cookie: the same signed token also travels in an HttpOnly cookie, so a browser that lost its saved token
+// (cleared storage, a home-screen app) is still signed in. `hybrix_in` is a non-secret marker the page can read,
+// so it only asks the server about a cookie session when one may exist.
+export const COOKIE_NAME = 'hybrix_session';
+export const MARK_NAME = 'hybrix_in';
+/** A token this old (time since it was last issued) is renewed by the next request. */
+export const RENEW_AFTER_MS = DAY;
+export const parseCookies = (header) => {
+    const out = {};
+    for (const part of String(header ?? '').split(';')) {
+        const i = part.indexOf('=');
+        if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+    }
+    return out;
+};
+const cookie = (name, value, { secure, httpOnly, maxAge }) =>
+    `${name}=${value}; Path=/; SameSite=Lax${httpOnly ? '; HttpOnly' : ''}${secure ? '; Secure' : ''}${maxAge === undefined ? '' : `; Max-Age=${maxAge}; Expires=${new Date(maxAge > 0 ? Date.now() + maxAge * 1000 : 0).toUTCString()}`}`;
+/** Set-Cookie lines for a session. remember=false gives a browser-session cookie (gone when the browser closes). */
+export const sessionCookies = (token, { remember = true, secure = false } = {}) => {
+    const maxAge = remember ? SESSION_DAYS * 86400 : undefined;
+    return [cookie(COOKIE_NAME, token, { secure, httpOnly: true, maxAge }), cookie(MARK_NAME, '1', { secure, httpOnly: false, maxAge })];
+};
+export const clearCookies = ({ secure = false } = {}) => [cookie(COOKIE_NAME, '', { secure, httpOnly: true, maxAge: 0 }), cookie(MARK_NAME, '', { secure, httpOnly: false, maxAge: 0 })];
+
 export const newSession = (kind, ver, clientId) => {
     const now = Date.now();
     return { k: kind, c: clientId, v: ver, iat: now, exp: now + SESSION_DAYS * DAY };

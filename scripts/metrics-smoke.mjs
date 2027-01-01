@@ -56,8 +56,6 @@ for (const [id, bad] of [['i1', false], ['i2', true]]) {
     await store.putMany([{ kind: 'invoices', id, data: inv(id), deleted: false }], 'admin');
     await mailer.onSaved([{ kind: 'invoices', prev: null, next: inv(id) }]);
 }
-// Logout is recorded
-assert.equal((await call('POST', '/api/auth/logout', {}, priya)).status, 200);
 
 // Who may read
 assert.equal((await call('GET', '/api/metrics', null, amit, { days: '30' })).status, 200); ok('tech gets 200');
@@ -69,6 +67,8 @@ const arch = await call('GET', '/api/system/architecture', null, amit);
 assert.equal(arch.status, 200);
 assert.equal((await call('GET', '/api/system/architecture', null, navin)).status, 403);
 assert.equal((await call('GET', '/api/system/architecture', null, priya)).status, 403);
+// Logout is recorded (and ends that session, so it comes after the last use of the token)
+assert.equal((await call('POST', '/api/auth/logout', {}, priya)).status, 200);
 assert.equal((await call('GET', '/api/system/architecture')).status, 401);
 assert.equal(arch.body.services.email.state, 'off');
 assert.equal(arch.body.services.github.state, 'off');

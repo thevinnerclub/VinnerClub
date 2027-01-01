@@ -4,7 +4,7 @@ import { readSession, writeSession } from './persist';
 import { DEFAULT_THEME, deriveTheme, type AppTheme, type ThemeColors } from './fun/appTheme';
 import { themeFor } from './fun/clientLook';
 import { isAdminAuth, AUTH_STORAGE_KEY, checkLogin, clearSession, loadSession, renewSession, saveSession, validSession, type AuthSession } from './auth';
-import { ApiError, checkHealth, clearToken, getToken, request, saveToken, TOKEN_STORAGE_KEY, type CloudSession, type Health } from './cloud/api';
+import { ApiError, checkHealth, clearToken, getToken, hasSessionHint, request, restoreSession, saveToken, TOKEN_STORAGE_KEY, type CloudSession, type Health } from './cloud/api';
 import { browserState, cloudBoot, fetchPublic, guestState } from './cloud/boot';
 import { DATA_MODE } from './cloud/config';
 import { clearCache, CloudSync, type SyncInfo } from './cloud/sync';
@@ -80,7 +80,7 @@ interface Store {
     /** Who is signed in on this device, or null. */
     auth: AuthSession | null;
     /** Returns an error message, or null when signed in. */
-    signIn: (username: string, password: string) => Promise<string | null>;
+    signIn: (username: string, password: string, remember?: boolean) => Promise<string | null>;
     signOut: () => void;
     // scoped helpers enforcing access rules
     visibleClients: Client[];
@@ -113,26 +113,26 @@ const btnStyle = { marginTop: 14, marginInline: 6, padding: '10px 16px', borderR
 const BootScreen = ({ message, error, onRetry, onSignOut }: { message: string; error?: string; onRetry?: () => void; onSignOut?: () => void }) => {
     const slow = useSlow(!error);
     return (
-    <div style={boxStyle} role="status" aria-live="polite" aria-busy={!error}>
-        <div>
-            <div style={{ display: 'inline-block' }}>
-                <Logo size={72} motion={error ? undefined : 'loop'} title="Vinner" />
+        <div style={boxStyle} role="status" aria-live="polite" aria-busy={!error}>
+            <div>
+                <div style={{ display: 'inline-block' }}>
+                    <Logo size={72} motion={error ? undefined : 'loop'} title="Vinner" />
+                </div>
+                <p style={{ marginTop: 14, fontSize: 15 }}>{message}</p>
+                {slow && <p style={{ color: '#AFBAD0', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{SLOW_HINT}</p>}
+                {error && <p style={{ color: '#fca5a5', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{error}</p>}
+                {onRetry && (
+                    <button style={btnStyle} onClick={onRetry}>
+                        Try again
+                    </button>
+                )}
+                {onSignOut && (
+                    <button style={btnStyle} onClick={onSignOut}>
+                        Sign out
+                    </button>
+                )}
             </div>
-            <p style={{ marginTop: 14, fontSize: 15 }}>{message}</p>
-            {slow && <p style={{ color: '#AFBAD0', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{SLOW_HINT}</p>}
-            {error && <p style={{ color: '#fca5a5', fontSize: 13.5, maxWidth: 360, margin: '6px auto 0' }}>{error}</p>}
-            {onRetry && (
-                <button style={btnStyle} onClick={onRetry}>
-                    Try again
-                </button>
-            )}
-            {onSignOut && (
-                <button style={btnStyle} onClick={onSignOut}>
-                    Sign out
-                </button>
-            )}
         </div>
-    </div>
     );
 };
 
@@ -154,6 +154,21 @@ const rememberApi = (yes: boolean) => {
 
 /** Decides where data lives: the API when it answers (or VITE_DATA_MODE=cloud), else this browser. */
 export const StoreProvider = ({ children }: { children: ReactNode }) => {
+    // Signed in by cookie but this browser lost its saved token: get a fresh one before showing anything, so the sign-in form never flashes
+    const [restoring, setRestoring] = useState(() => DATA_MODE !== 'local' && !getToken() && hasSessionHint());
+    useEffect(() => {
+        if (!restoring) return;
+        let on = true;
+        void restoreSession().finally(() => on && setRestoring(false));
+        return () => {
+            on = false;
+        };
+    }, []);
+    if (restoring) return <BootScreen message="Signing you in" />;
+    return <StoreModes>{children}</StoreModes>;
+};
+
+const StoreModes = ({ children }: { children: ReactNode }) => {
     const [mode, setMode] = useState<'checking' | 'local' | 'cloud'>(() => {
         if (DATA_MODE === 'local') return 'local';
         if (DATA_MODE === 'cloud' || getToken()) return 'cloud';
@@ -305,11 +320,11 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
     }, [notify]);
 
     const signIn = useCallback(
-        async (username: string, password: string): Promise<string | null> => {
+        async (username: string, password: string, remember = true): Promise<string | null> => {
             if (cloud) {
                 try {
-                    const r = await request<{ token: string; session: CloudSession; mustChange?: boolean }>('/api/auth/login', { method: 'POST', body: { username, password }, auth: false });
-                    saveToken(r.token, r.session);
+                    const r = await request<{ token: string; session: CloudSession; mustChange?: boolean }>('/api/auth/login', { method: 'POST', body: { username, password, remember }, auth: false });
+                    saveToken(r.token, r.session, remember);
                     if (r.mustChange) window.setTimeout(() => notify('Your coach set a temporary password. Choose your own in My profile > Change password.'), 800);
                     clearCache();
                     setLoaded(false);

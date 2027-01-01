@@ -9,7 +9,7 @@
 //   POST /api/usage/call             signed in: { reports: [...] } call statistics measured on this device
 //   GET  /api/metrics?days=30        technical admin only: logins, active people, clients, calls, emails, errors, database
 //   GET  /api/system/architecture    technical admin only: live status per service for the System design diagram (no secrets)
-//   POST /api/auth/logout            signed in: records the sign-out in the activity log
+//   POST /api/auth/logout            ends this session, clears the cookie, records the sign-out in the activity log
 //   GET  /api/video/policy           signed in: the video quality rules in force right now
 //   POST /api/video/policy           admin or tech: change the rules { mode, budgetGB, maxLevel, tileAware, hiddenLow }
 //   GET  /api/data/summary           admin or tech: records per kind, data version, database size
@@ -36,8 +36,8 @@
 //   POST /api/push/subscribe         { subscription } turn on call alerts in this browser
 //   POST /api/push/unsubscribe       { endpoint } turn them off (also done on sign-out)
 //   POST /api/push/test              send a test alert to yourself
-//   POST /api/auth/login             { username, password } -> { token, session }
-//   GET  /api/auth/me                renew the session
+//   POST /api/auth/login             { username, password, remember? } -> { token, session } and a session cookie (30 days; remember:false = until the browser closes)
+//   GET  /api/auth/me                renew the session (the token or the cookie proves who you are)
 //   GET  /api/state                  everything this person may see -> { rev, empty, records }
 //   GET  /api/changes?since=REV      what changed since REV (polled by the app)
 //   POST /api/sync                   { changes: [{ kind, id, data | deleted }] } -> { rev, rejected }
@@ -48,7 +48,7 @@
 // workout logs and weigh-ins, the templates shared with or assigned to them, the exercise library and the
 // coach's public settings. A client may only change a few things: their colours, their weight and goal
 // weight, their own workout logs and weigh-ins, and on their own sessions a reschedule request or a cancellation.
-import { adminFrom, adminVer, checkLogin, clientVer, limiter, newLogin, newSession, randomSecret, readToken, signToken, techFrom, techVer, verifySecret } from './auth.js';
+import { adminFrom, adminVer, checkLogin, clearCookies, clientVer, COOKIE_NAME, isProduction, limiter, newLogin, newSession, parseCookies, randomSecret, readToken, RENEW_AFTER_MS, SESSION_DAYS, sessionCookies, signToken, techFrom, techVer, verifySecret } from './auth.js';
 import { createUsage, monthOf } from './usage.js';
 import { buildMetrics, clampDays } from './metrics.js';
 import { architectureStatus } from './architecture.js';
@@ -73,7 +73,7 @@ import { quietStore } from './quiet.js';
 import { createAppBuilds } from './appbuild.js';
 import { createSignalHub, SIGNAL_LIMITS } from './signalhub.js';
 
-const json = (status, body) => ({ status, body });
+const json = (status, body, cookies) => ({ status, body, ...(cookies ? { cookies } : {}) });
 const PUBLIC_SETTINGS = ['trainer', 'progression', 'theme', 'reports', 'clientLook', 'hours', 'plans', 'version'];
 /** Membership plans anyone may see on the About page (only the ones Navin shows). */
 const publicPlans = (p) =>
@@ -227,24 +227,60 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     };
 
     /** The signed-in person, still valid (password unchanged, client still there), or null. */
+    // A session has a random id (`sid`) in its token. Only a hash of it is stored (hx_meta `sess_<hash>`), so one
+    // session can be ended on its own (sign out). Tokens from before this existed have no sid and stay valid until they expire.
+    const sessKey = (sid) => 'sess_' + sha('sid:' + sid);
+    const sessionLive = async (sid) => {
+        try {
+            const r = JSON.parse((await store.getMeta(sessKey(sid))) || 'null');
+            return !!r && !r.revoked;
+        } catch {
+            return false;
+        }
+    };
+    /** The signed-in person, from the Authorization header or else the session cookie. via: how they proved it. */
     const whoIs = async (headers) => {
         const h = headers.authorization || headers.Authorization || '';
-        const tok = /^Bearer\s+(.+)$/i.exec(h)?.[1];
+        const bearer = /^Bearer\s+(.+)$/i.exec(h)?.[1];
+        const tok = bearer || parseCookies(headers.cookie || headers.Cookie)[COOKIE_NAME];
         if (!tok) return null;
+        const via = bearer ? 'bearer' : 'cookie';
         const p = readToken(await getSecret(), tok);
         if (!p) return null;
-        if (p.k === 'admin') return p.v === adminVer(admin, (await credentials()).admin) ? { kind: 'admin', p } : null;
-        if (p.k === 'tech') return p.v === techVer(tech, (await credentials()).tech) ? { kind: 'admin', tech: true, p } : null;
+        if (p.sid && !(await sessionLive(String(p.sid)))) return null; // signed out
+        if (p.k === 'admin') return p.v === adminVer(admin, (await credentials()).admin) ? { kind: 'admin', p, via } : null;
+        if (p.k === 'tech') return p.v === techVer(tech, (await credentials()).tech) ? { kind: 'admin', tech: true, p, via } : null;
         if (p.k === 'client' && p.c) {
             const c = (await store.getCached('clients', p.c))?.data;
             if (!c || c.deleted || !c.login?.hash || clientVer(c.login) !== p.v) return null;
             const acc = accessStatus(c);
             if (acc === 'rejected') return null; // a rejection ends every session at once
-            return { kind: 'client', clientId: p.c, p, acc, gmail: isGmail(c.email) };
+            return { kind: 'client', clientId: p.c, p, acc, gmail: isGmail(c.email), via };
         }
         return null;
     };
-    const sessionOut = async (p) => ({ token: signToken(await getSecret(), { ...p, exp: Date.now() + 30 * 864e5 }), session: { kind: p.k, clientId: p.c, expiresAt: Date.now() + 30 * 864e5 } });
+    const secureFor = (headers) => isProduction(env) || /https/i.test(String(headers?.['x-forwarded-proto'] ?? ''));
+    /** Issue (or renew) a session: the token for the app, and Set-Cookie lines. remember=false lasts a day and ends with the browser. */
+    const sessionOut = async (p, headers = {}, remember = p.rm !== false) => {
+        const t = Date.now();
+        const exp = t + (remember ? SESSION_DAYS : 1) * 864e5;
+        const sid = p.sid || randomBytes(16).toString('hex');
+        if (!p.sid) await store.setMeta(sessKey(sid), JSON.stringify({ k: p.k, c: p.c ?? null, at: t }));
+        const token = signToken(await getSecret(), { ...p, sid, rm: remember, ren: t, exp });
+        return { body: { token, session: { kind: p.k, clientId: p.c, expiresAt: exp }, remember }, cookies: sessionCookies(token, { remember, secure: secureFor(headers) }) };
+    };
+    /** A state-changing request signed in by cookie alone must come from this site's own pages: a custom header a foreign page cannot send, and a matching Origin. */
+    const csrfOk = (headers) => {
+        if (headers['x-hybrix-csrf'] !== '1') return false;
+        const o = headers.origin;
+        if (!o) return true;
+        try {
+            const host = String(headers['x-forwarded-host'] || headers.host || '').split(',')[0].trim();
+            return new URL(o).host === host || String(env.HYBRIX_CORS_ORIGINS || '').split(',').map((s) => s.trim()).includes(o);
+        } catch {
+            return false;
+        }
+    };
 
     const canSee = (who, r) => {
         if (who.kind === 'admin') return true;
@@ -472,7 +508,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         return sent;
     };
 
-    const inner = async ({ method, path, query = {}, headers = {}, body, ip = '' }) => {
+    const inner = async ({ method, path, query = {}, headers = {}, body, ip = '', ctx = {} }) => {
         try {
             if (path === '/api/health' && method === 'GET') return json(200, { ok: true, db: store.kind, records: await store.count(), rev: await store.rev() });
 
@@ -584,7 +620,8 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 if (r.session.k !== 'client') void security.onAdminLogin(r.session.k, ip).catch(() => 0);
                 // mustChange is advisory: the app asks for a new password at once, but the server does not block other calls until it is changed
                 const mustChange = !!me?.login?.mustChange;
-                return json(200, { ...(await sessionOut(r.session)), empty: (await store.count()) === 0, ...(mustChange ? { mustChange: true } : {}), ...(me ? { access: publicAccess(me) } : {}) });
+                const out = await sessionOut(r.session, headers, body?.remember !== false);
+                return json(200, { ...out.body, empty: (await store.count()) === 0, ...(mustChange ? { mustChange: true } : {}), ...(me ? { access: publicAccess(me) } : {}) }, out.cookies);
             }
 
             // Forgotten password: a 6-digit code by email. Public; the answer never says whether the account exists.
@@ -802,8 +839,19 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 return json(404, { error: 'Not found' });
             }
 
+            // Sign out: ends this session on the server (a copy of it cannot be used again) and clears the cookie
+            if (path === '/api/auth/logout' && method === 'POST') {
+                const w = await whoIs(headers);
+                if (w?.via === 'cookie' && !csrfOk(headers)) return json(403, { error: 'Blocked: this request did not come from the Vinner app.' });
+                if (w?.p?.sid) await store.setMeta(sessKey(String(w.p.sid)), JSON.stringify({ revoked: now() }));
+                if (w) await store.audit(actor(w), 'logout', {});
+                return json(200, { ok: true }, clearCookies({ secure: secureFor(headers) }));
+            }
+
             const who = await whoIs(headers);
-            if (!who) return json(401, { error: 'Please sign in again.' });
+            if (!who) return json(401, { error: 'Please sign in again.' }, headers.cookie && !headers.authorization ? clearCookies({ secure: secureFor(headers) }) : undefined);
+            if (who.via === 'cookie' && method !== 'GET' && !csrfOk(headers)) return json(403, { error: 'Blocked: this request did not come from the Vinner app.' });
+            if (Date.now() - (who.p.ren ?? who.p.iat ?? 0) > RENEW_AFTER_MS) ctx.renew = who.p; // sliding: activity keeps the session going
 
             // Verification (only when HYBRIX_REQUIRE_VERIFIED is on): a pending client may only verify their email
             if (who.kind === 'client' && who.acc === 'pending' && requireVerified(env) && !path.startsWith('/api/auth/') && !path.startsWith('/api/verify/') && path !== '/api/health' && path !== '/api/public')
@@ -1287,7 +1335,8 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 guard.clear(gk);
                 const session = await setPassword(acct, pw);
                 await store.audit(actor(who), 'password_changed', { role: acct.kind });
-                return json(200, { ok: true, ...(await sessionOut(session)) });
+                const out = await sessionOut(session, headers, who.p.rm !== false);
+                return json(200, { ok: true, ...out.body }, out.cookies);
             }
             // Staff reset: Amit may reset clients and Navin; Navin may reset clients. A new password is made if none is given.
             if (path === '/api/auth/reset/manual' && method === 'POST') {
@@ -1310,13 +1359,10 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 return json(200, { ok: true, password: pw, ...(target === 'admin' ? {} : { mustChange: true }) });
             }
 
-            if (path === '/api/auth/logout' && method === 'POST') {
-                await store.audit(actor(who), 'logout', {});
-                return json(200, { ok: true });
-            }
             if (path === '/api/auth/me' && method === 'GET') {
                 const me = who.kind === 'client' ? (await store.getCached('clients', who.clientId))?.data : null;
-                return json(200, { ...(await sessionOut(who.p)), empty: (await store.count()) === 0, ...(me ? { access: publicAccess(me), verifyRequired: who.acc === 'pending' && requireVerified(env) } : {}) });
+                const out = await sessionOut(who.p, headers);
+                return json(200, { ...out.body, empty: (await store.count()) === 0, ...(me ? { access: publicAccess(me), verifyRequired: who.acc === 'pending' && requireVerified(env) } : {}) }, out.cookies);
             }
 
             if (path === '/api/state' && method === 'GET') {
@@ -1461,7 +1507,14 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     // Every API answer is timed for Settings > Performance
     const handle = async (req) => {
         const t = Date.now();
-        const res = await inner(req);
+        const ctx = {};
+        const res = await inner({ ...req, ctx });
+        if (ctx.renew && res.status < 400 && !res.cookies)
+            try {
+                res.cookies = (await sessionOut(ctx.renew, req.headers ?? {})).cookies;
+            } catch (e) {
+                log.warn?.('[vinner] could not renew a session:', e?.message ?? e);
+            }
         if (req.path !== '/api/perf/report' && req.path !== '/api/signal/poll') perf.api(req.path, res.status, Date.now() - t);
         if (res.status >= 500 && res.status !== 503) {
             void security.onServerError().catch(() => 0);
@@ -1502,10 +1555,10 @@ export function nodeHandler(getApi, env = {}) {
         const url = new URL(req.url ?? '/', 'http://localhost');
         if (!url.pathname.startsWith('/api/')) return next ? next() : undefined;
         const origin = req.headers.origin;
-        const cors = origin && (origins.includes('*') || origins.includes(origin)) ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600' } : {};
-        const send = (status, body) => {
+        const cors = origin && (origins.includes('*') || origins.includes(origin)) ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-headers': 'authorization, content-type, x-hybrix-csrf', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600' } : {};
+        const send = (status, body, cookies) => {
             const text = JSON.stringify(body);
-            const head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Accept-Encoding', ...cors };
+            const head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Accept-Encoding', ...cors, ...(cookies?.length ? { 'set-cookie': cookies } : {}) };
             // Big answers (the first load of all the data) go compressed: often 5 to 10 times smaller
             if (text.length > 2048 && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
                 const buf = zlib.gzipSync(text, { level: 6 });
@@ -1554,6 +1607,6 @@ export function nodeHandler(getApi, env = {}) {
             res.end(d);
             return;
         }
-        send(r.status, r.body);
+        send(r.status, r.body, r.cookies);
     };
 }

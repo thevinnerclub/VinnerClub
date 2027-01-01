@@ -17,6 +17,7 @@ export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [show, setShow] = useState(false);
+    const [keep, setKeep] = useState(true);
     const [err, setErr] = useState('');
     const [fails, setFails] = useState(0);
     const [lockUntil, setLockUntil] = useState(0);
@@ -34,7 +35,7 @@ export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
         setBusy(true);
         setErr('');
         window.setTimeout(async () => {
-            const error = await signIn(username, password);
+            const error = await signIn(username, password, keep);
             setBusy(false);
             if (!error) return;
             const f = fails + 1;
@@ -96,6 +97,9 @@ export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
                         </button>
                     </div>
                 </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5 }}>
+                    <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep me signed in
+                </label>
                 {err && !locked && (
                     <div className="loginerr" role="alert">
                         {err}
@@ -110,7 +114,7 @@ export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
                     <Icon name="lock" size={16} /> Sign in
                 </BusyButton>
                 <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
-                    You stay signed in on this device for {SESSION_DAYS} days.{' '}
+                    {keep ? `You stay signed in on this device for ${SESSION_DAYS} days, so you are not asked for your password again.` : 'You will be signed out when you close the browser.'}{' '}
                     {dataMode === 'cloud' ? (
                         <button type="button" className="btn ghost sm" style={{ padding: 0, height: 'auto', textDecoration: 'underline' }} onClick={() => setForgot(true)}>
                             Forgot password?
