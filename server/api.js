@@ -60,11 +60,12 @@ import { ACTION_GROUPS, buildInsights, describe, whoOf } from './activity.js';
 import { createSecurity } from './security.js';
 import { createGcal, emailVerified, unitKeyOf } from './gcal.js';
 import { createMailer } from './mailer.js';
+import { resetEmail, verifyEmail } from './authmail.js';
 import { accessStatus, initialAccess, isGmail, publicAccess, requireVerified } from './access.js';
 import { turnProvider } from './turn.js';
 import { COLLECTIONS, SETTINGS, stable, stateToRecords, validKind } from './records.js';
 import zlib from 'node:zlib';
-import { createHash, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createPush } from './push.js';
 import { iceServersFor } from './turn.js';
 import { MAINT_KEY, maintActive, parseMaint, systemInfo } from './system.js';
@@ -183,7 +184,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const clientsList = async () => (await store.listKind('clients')).map((r) => r.data).filter(Boolean);
     const trainer = async () => (await store.getCached('settings', 'trainer'))?.data ?? null;
 
-    const mail = sendMail ?? ((to, subject, html) => gcal.sendMail(to, subject, html));
+    const mail = sendMail ?? ((to, subject, html, text) => gcal.sendMail(to, subject, html, undefined, text));
     /** Passwords Navin and Amit changed in the app: salted hashes in hx_meta that win over the environment values. */
     const override = async (key) => {
         try {
@@ -617,12 +618,20 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     return same200;
                 }
                 const code = String(randomInt(0, 1000000)).padStart(6, '0');
-                await store.setMeta(key, JSON.stringify({ hash: sha(`${await getSecret()}:${identity}:${code}`), exp: t + 10 * 60e3, tries: 0, sent: [...sent, t] }));
+                // The same email also carries a one-time link (random token, stored only as a hash). Its address comes
+                // from HYBRIX_PUBLIC_URL, never from the request. A new request ends the older link.
+                const base = String(env.HYBRIX_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+                const token = /^https?:\/\/[^\s"'<>]+$/i.test(base) ? randomBytes(32).toString('hex') : '';
+                if (rec?.link) await store.setMeta(rec.link, JSON.stringify({ used: t }));
+                const link = token ? `rl_${sha(`${await getSecret()}:rl:${token}`)}` : '';
+                if (link) await store.setMeta(link, JSON.stringify({ identity, exp: t + 10 * 60e3, tries: 0 }));
+                await store.setMeta(key, JSON.stringify({ hash: sha(`${await getSecret()}:${identity}:${code}`), exp: t + 10 * 60e3, tries: 0, sent: [...sent, t], ...(link ? { link } : {}) }));
                 await store.audit(identity, 'reset_requested', { ip, emailOnFile: !!acct.email });
                 if (acct.email) {
-                    const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111"><h2 style="margin:0 0 8px">Reset your Vinner password</h2><p>Enter this code in Vinner to choose a new password:</p><p style="font-size:32px;letter-spacing:8px;font-weight:800;margin:18px 0">${code}</p><p style="color:#555">It works for 10 minutes and only once.</p><p style="color:#888;font-size:12px">Didn't ask for this? Ignore this email. Your password stays as it is.</p></div>`;
+                    const nm = acct.kind === 'client' ? (await store.get('clients', acct.clientId))?.data?.name : acct.kind === 'admin' ? (await trainer())?.name : '';
+                    const m = resetEmail({ name: nm, code, link: token ? `${base}/#reset=${token}` : '' });
                     try {
-                        await mail(acct.email, `${code} is your Vinner password code`, html);
+                        await mail(acct.email, m.subject, m.html, m.text);
                     } catch (e) {
                         log.warn?.('[vinner] password reset email failed:', e?.message ?? e);
                         await store.audit(identity, 'reset_mail_failed', { error: String(e?.message ?? e).slice(0, 120) });
@@ -639,6 +648,45 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 const wait = guard.blocked(gk);
                 if (wait) return json(429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` });
                 if (pw.length < 8 || pw.length > 128) return json(400, { error: 'Use a new password of 8 to 128 characters.' });
+                // The link from the email: a one-time token instead of username + code
+                const tok = String(body?.token ?? '');
+                if (tok) {
+                    const lk = /^[0-9a-f]{64}$/.test(tok) ? `rl_${sha(`${await getSecret()}:rl:${tok}`)}` : '';
+                    let lr = null;
+                    try {
+                        lr = lk ? JSON.parse((await store.getMeta(lk)) || 'null') : null;
+                    } catch {
+                        lr = null;
+                    }
+                    if (!lr || !lr.identity || lr.used || now() > lr.exp) {
+                        guard.fail(gk);
+                        return bad;
+                    }
+                    // Only the first of several simultaneous uses gets through (one database statement counts them)
+                    if ((await store.bumpTries(lk)) !== 1) {
+                        guard.fail(gk);
+                        return bad;
+                    }
+                    await store.setMeta(lk, JSON.stringify({ used: now() }));
+                    let la = null;
+                    if (lr.identity === 'admin' || lr.identity === 'tech') la = { identity: lr.identity, kind: lr.identity };
+                    else {
+                        const cr = await store.get('clients', String(lr.identity).replace(/^client:/, ''));
+                        if (cr && !cr.deleted && cr.data?.login?.hash) la = { identity: lr.identity, kind: 'client', clientId: cr.data.id ?? cr.id };
+                    }
+                    if (!la) return bad;
+                    const ok = `reset_${sha(la.identity)}`;
+                    let or = null;
+                    try {
+                        or = JSON.parse((await store.getMeta(ok)) || 'null');
+                    } catch {
+                        or = null;
+                    }
+                    await store.setMeta(ok, JSON.stringify({ sent: or?.sent ?? [], used: now() })); // the emailed code stops working too
+                    await setPassword(la, pw);
+                    await store.audit(la.identity, 'password_reset', { role: la.kind, how: 'link' });
+                    return json(200, { ok: true, message: 'Password changed. Sign in with your new password.' });
+                }
                 const acct = u ? await findAccount(u) : null;
                 if (!acct) {
                     guard.fail(gk);
@@ -661,6 +709,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     return bad;
                 }
                 await store.setMeta(key, JSON.stringify({ sent: rec.sent ?? [], used: now() })); // single use
+                if (rec.link) await store.setMeta(rec.link, JSON.stringify({ used: now() })); // and the emailed link stops working too
                 await setPassword(acct, pw);
                 await store.audit(acct.identity, 'password_reset', { role: acct.kind });
                 return json(200, { ok: true, message: 'Password changed. Sign in with your new password.' });
@@ -876,9 +925,9 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     const code = String(randomInt(0, 1000000)).padStart(6, '0');
                     const tr = await trainer();
                     const coach = String(tr?.name ?? 'your coach');
-                    const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111"><h2 style="margin:0 0 8px">Confirm your email for Vinner</h2><p>Hi ${String(c.name ?? '').split(' ')[0] || 'there'}, enter this code in Vinner to confirm <b>${email}</b> is yours:</p><p style="font-size:32px;letter-spacing:8px;font-weight:800;margin:18px 0">${code}</p><p style="color:#555">It works for 10 minutes and only once. Once confirmed, your sessions with ${coach} can show up in your calendar, and you'll get emails from Vinner.</p><p style="color:#888;font-size:12px">Didn't ask for this? Ignore this email.</p></div>`;
+                    const m = verifyEmail({ name: c.name, email, coach, code });
                     try {
-                        await mail(email, `${code} is your Vinner code`, html);
+                        await mail(email, m.subject, m.html, m.text);
                     } catch (e) {
                         await store.audit(cid, 'email_failed', { kind: 'otp', client: cid, error: String(e?.message ?? e).slice(0, 120) });
                         return json(e?.code === 'no_mail' ? 400 : 502, { error: e?.code === 'no_mail' ? `Codes by email aren't set up yet. Use Verify with Google, or ask ${coach.split(' ')[0]}.` : `Couldn't send the email (${e?.message ?? e}).` });

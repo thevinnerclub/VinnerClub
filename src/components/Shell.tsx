@@ -322,7 +322,7 @@ export const Shell = () => {
                 <style>{plusCss}</style>
                 <style>{landingCss}</style>
                 <Suspense fallback={<FullLoader />}>
-                    {hash === '#login' || hash.startsWith('#session/') ? (
+                    {hash === '#login' || hash.startsWith('#session/') || hash.startsWith('#reset=') ? (
                         <LoginScreen onBack={() => setHash('')} />
                     ) : (
                         <Landing signedIn={false} onSignIn={() => setHash('login')} onOpenPortal={() => setHash('login')} />

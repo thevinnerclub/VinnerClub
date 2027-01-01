@@ -6,12 +6,13 @@ import { loginReel } from '../fun/reelClips';
 import { quoteOfDay } from '../fun/quotes';
 import { useNow, useStore } from '../store';
 import { Icon, Logo } from '../ui';
-import { ForgotPassword } from './ForgotPassword';
+import { ForgotPassword, readResetToken } from './ForgotPassword';
 import { BusyButton } from './Busy';
 
 export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
     const { state, signIn, dataMode } = useStore();
-    const [forgot, setForgot] = useState(false);
+    const [resetToken] = useState(readResetToken); // from the link in the password email (#reset=<token>)
+    const [forgot, setForgot] = useState(!!resetToken);
     const now = useNow(1000);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -118,7 +119,7 @@ export const LoginScreen = ({ onBack }: { onBack?: () => void }) => {
                         <>Forgot your password? Ask {coach} to reset it.</>
                     )}
                 </p>
-                {forgot && <ForgotPassword initialUser={username} onClose={() => setForgot(false)} />}
+                {forgot && <ForgotPassword initialUser={username} token={resetToken} onClose={() => setForgot(false)} />}
             </form>
         </div>
     );

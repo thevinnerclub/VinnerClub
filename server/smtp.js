@@ -16,16 +16,17 @@ export function createSmtp(env = {}, log = console) {
         configured,
         from,
         /** Send one HTML email. attachments: [{ filename, type, data }] */
-        async send(to, subject, html, attachments) {
+        async send(to, subject, html, attachments, text) {
             if (!configured) throw Object.assign(new Error('SMTP is not set up.'), { code: 'no_mail' });
             const info = await get().sendMail({
                 from: { name: 'Vinner', address: from },
                 to,
                 subject,
                 html,
+                ...(text ? { text } : {}),
                 attachments: attachments?.map((a) => ({ filename: a.filename, contentType: a.type, content: Buffer.from(a.data) })),
             });
-            log.info?.('[vinner] smtp sent', info.messageId);
+            log.info?.('[vinner] smtp sent', info.messageId); // never the body: it may hold a code
             return info;
         },
         verify: () => get().verify(),

@@ -22,7 +22,8 @@
     "test:metrics": "node scripts/metrics-smoke.mjs",
     "test:api": "node scripts/api-smoke.mjs",
     "test:access": "node scripts/access-smoke.mjs",
-    "test": "npm run test:api && npm run test:signal && npm run test:signal-http && npm run test:auth && npm run test:metrics && npm run test:access",
+    "test:auth-email": "node scripts/auth-email-smoke.mjs",
+    "test": "npm run test:api && npm run test:signal && npm run test:signal-http && npm run test:auth && npm run test:metrics && npm run test:access && npm run test:auth-email",
     "dev:tunnel": "npx --yes cloudflared tunnel --url http://localhost:5173"
   },
   "dependencies": {

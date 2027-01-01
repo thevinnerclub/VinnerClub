@@ -5,9 +5,18 @@ import { useStore } from '../store';
 import { Modal } from '../ui';
 import { BusyButton } from './Busy';
 
-export const ForgotPassword = ({ initialUser = '', onClose }: { initialUser?: string; onClose: () => void }) => {
+// The emailed link opens Vinner at #reset=<token>. The token is read once and taken out of the address bar.
+let linkToken: string | null = null;
+export const readResetToken = () => {
+    if (linkToken === null) {
+        linkToken = /^#reset=([0-9a-f]{64})$/i.exec(window.location.hash)?.[1]?.toLowerCase() ?? '';
+        if (linkToken) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    return linkToken;
+};
+export const ForgotPassword = ({ initialUser = '', token = '', onClose }: { initialUser?: string; token?: string; onClose: () => void }) => {
     const { notify } = useStore();
-    const [step, setStep] = useState<1 | 2>(1);
+    const [step, setStep] = useState<1 | 2>(token ? 2 : 1);
     const [username, setUsername] = useState(initialUser);
     const [code, setCode] = useState('');
     const [newPw, setNewPw] = useState('');
@@ -29,12 +38,12 @@ export const ForgotPassword = ({ initialUser = '', onClose }: { initialUser?: st
         setBusy(false);
     };
     const confirm = async () => {
-        if (!/^\d{6}$/.test(code.trim())) return setErr('The code has 6 digits.');
+        if (!token && !/^\d{6}$/.test(code.trim())) return setErr('The code has 6 digits.');
         if (newPw.length < 8) return setErr('Use at least 8 characters for the new password.');
         setBusy(true);
         setErr('');
         try {
-            await request('/api/auth/reset/confirm', { method: 'POST', body: { username, code: code.trim(), newPassword: newPw }, auth: false });
+            await request('/api/auth/reset/confirm', { method: 'POST', body: token ? { token, newPassword: newPw } : { username, code: code.trim(), newPassword: newPw }, auth: false });
             notify('Password changed. Sign in with your new password.');
             onClose();
         } catch (e) {
@@ -74,18 +83,22 @@ export const ForgotPassword = ({ initialUser = '', onClose }: { initialUser?: st
                 </div>
             ) : (
                 <>
-                    <p className="muted" style={{ fontSize: 13, margin: '0 0 12px' }}>{msg}</p>
-                    <div className="field">
-                        <label htmlFor="fp-code">6-digit code</label>
-                        <input id="fp-code" className="input num" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus />
-                    </div>
+                    <p className="muted" style={{ fontSize: 13, margin: '0 0 12px' }}>{token ? 'Choose a new password for your Vinner account.' : msg}</p>
+                    {!token && (
+                        <div className="field">
+                            <label htmlFor="fp-code">6-digit code</label>
+                            <input id="fp-code" className="input num" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus />
+                        </div>
+                    )}
                     <div className="field">
                         <label htmlFor="fp-new">New password (at least 8 characters)</label>
                         <input id="fp-new" className="input" type="password" autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
                     </div>
-                    <button className="btn ghost sm" onClick={() => setStep(1)}>
-                        Send a new code
-                    </button>
+                    {!token && (
+                        <button className="btn ghost sm" onClick={() => setStep(1)}>
+                            Send a new code
+                        </button>
+                    )}
                 </>
             )}
             {err && <div style={{ color: 'var(--bad)', marginTop: 12 }}>{err}</div>}

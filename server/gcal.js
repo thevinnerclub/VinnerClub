@@ -359,9 +359,9 @@ export function createGcal({ store, env = {}, log = console, fetchImpl = globalT
             return !!acc?.refresh && String(acc.scope ?? '').includes('gmail.send');
         },
         /** Send one HTML email from Navin's Gmail. */
-        async sendMail(to, subject, html, attachments) {
+        async sendMail(to, subject, html, attachments, text) {
             if (smtp.configured) {
-                await smtp.send(to, subject, html, attachments);
+                await smtp.send(to, subject, html, attachments, text);
                 return true;
             }
             if (!(await this.canMail())) throw Object.assign(new Error('Email sending is not set up.'), { code: 'no_mail' });
