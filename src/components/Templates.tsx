@@ -27,8 +27,8 @@ export const Templates = () => {
         <>
             {role.kind === 'client' ? (
                 <Arrange
-                    key={`hybrix-layout-program-${role.clientId}`}
-                    storageKey={`hybrix-layout-program-${role.clientId}`}
+                    key={`vinner-layout-program-${role.clientId}`}
+                    storageKey={`vinner-layout-program-${role.clientId}`}
                     {...layoutP}
                     blocks={[
                         { id: 'next', label: 'This week and up next', node: <MyProgram clientId={role.clientId} block="next" /> },
@@ -55,9 +55,9 @@ export const Templates = () => {
 const CoachTemplates = ({ onNew, onEdit }: { onNew: () => void; onEdit: (t: Template) => void }) => {
     const { state, update, notify } = useStore();
     const [q, setQ] = useState('');
-    const [focus, setFocus] = useSessionState<Focus | 'All'>('hybrix-tpl-focus', ['All', ...FOCUSES], 'All');
-    const [who, setWho] = useSessionState<'all' | 'shared' | 'assigned'>('hybrix-tpl-who', ['all', 'shared', 'assigned'], 'all');
-    const [sort, setSort] = useSessionState<Sort>('hybrix-tpl-sort', SORTS.map(([s]) => s), 'updated');
+    const [focus, setFocus] = useSessionState<Focus | 'All'>('vinner-tpl-focus', ['All', ...FOCUSES], 'All');
+    const [who, setWho] = useSessionState<'all' | 'shared' | 'assigned'>('vinner-tpl-who', ['all', 'shared', 'assigned'], 'all');
+    const [sort, setSort] = useSessionState<Sort>('vinner-tpl-sort', SORTS.map(([s]) => s), 'updated');
     const [open, setOpen] = useState<Record<string, boolean>>({});
     const now = Date.now();
 

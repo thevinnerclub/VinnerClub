@@ -60,7 +60,7 @@ export const reminderText = (r, names, tpls, tz = 'Asia/Kolkata', now = Date.now
 
 export function createReminders({ store, push, env = {}, log = console }) {
     const serverless = !!(env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY);
-    const tz = env.HYBRIX_TZ || 'Asia/Kolkata';
+    const tz = env.VINNER_TZ || 'Asia/Kolkata';
     let done = null; // Map key -> sent at
     let busy = false;
     const load = async () => {
@@ -104,7 +104,7 @@ export function createReminders({ store, push, env = {}, log = console }) {
                     const sum = (l) => l.reduce((a, i) => a + (Number(i.amount) || 0), 0);
                     const inr = (x) => `₹${Math.round(x).toLocaleString('en-IN')}`;
                     const parts = [dueToday.length ? `${dueToday.length} due today (${inr(sum(dueToday))})` : '', late.length ? `${late.length} overdue (${inr(sum(late))})` : ''].filter(Boolean);
-                    const res = await push.send('admin', { type: 'payment', title: 'Payments to collect', body: parts.join(' · '), tag: `hybrix-pay-${today}`, url: '/', ttl: 8 * 3600 });
+                    const res = await push.send('admin', { type: 'payment', title: 'Payments to collect', body: parts.join(' · '), tag: `vinner-pay-${today}`, url: '/', ttl: 8 * 3600 });
                     count += res.sent || 0;
                 }
                 await store.setMeta('reminders_sent', JSON.stringify(Object.fromEntries(sent)));
@@ -115,7 +115,7 @@ export function createReminders({ store, push, env = {}, log = console }) {
                 sent.set(r.key, now);
                 if (!n.push) continue;
                 const t = reminderText(r, names, tpls, tz, now);
-                const res = await push.send('admin', { type: 'reminder', ...t, tag: `hybrix-rem-${r.key}`, url: '/', key: r.key, start: r.start, ttl: Math.max(60, Math.round((r.start - now) / 1000)) });
+                const res = await push.send('admin', { type: 'reminder', ...t, tag: `vinner-rem-${r.key}`, url: '/', key: r.key, start: r.start, ttl: Math.max(60, Math.round((r.start - now) / 1000)) });
                 count += res.sent || 0;
             }
             for (const [k, at] of sent) if (now - at > 2 * 864e5) sent.delete(k);
@@ -148,14 +148,14 @@ export function createReminders({ store, push, env = {}, log = console }) {
             if (e.type === 'ask') {
                 const t0 = e.ask.times?.[0];
                 const when = t0 ? new Date(t0).toLocaleString('en-IN', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-                const res = await push.send('admin', { type: 'request', title: `${clientName} wants a session`, body: [when ? `Best: ${when}` : '', e.ask.reason ? `“${String(e.ask.reason).slice(0, 120)}”` : ''].filter(Boolean).join(' · '), tag: `hybrix-ask-${e.ask.id}`, url: '/', ttl: 86400 });
+                const res = await push.send('admin', { type: 'request', title: `${clientName} wants a session`, body: [when ? `Best: ${when}` : '', e.ask.reason ? `“${String(e.ask.reason).slice(0, 120)}”` : ''].filter(Boolean).join(' · '), tag: `vinner-ask-${e.ask.id}`, url: '/', ttl: 86400 });
                 count += res.sent || 0;
                 continue;
             }
             const when = new Date(startMs(e.session.start)).toLocaleString('en-IN', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
             const title = e.type === 'request' ? `${clientName} asked to move a session` : `${clientName} cancelled a session`;
             const reason = e.type === 'request' ? e.session.request?.reason : e.session.cancelReason;
-            const res = await push.send('admin', { type: e.type, title, body: [when, reason ? `“${String(reason).slice(0, 120)}”` : ''].filter(Boolean).join(' · '), tag: `hybrix-${e.type}-${e.session.id}`, url: '/', ttl: 86400 });
+            const res = await push.send('admin', { type: e.type, title, body: [when, reason ? `“${String(reason).slice(0, 120)}”` : ''].filter(Boolean).join(' · '), tag: `vinner-${e.type}-${e.session.id}`, url: '/', ttl: 86400 });
             count += res.sent || 0;
         }
         return count;

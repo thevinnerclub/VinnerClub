@@ -7,8 +7,8 @@ export const onApiFail = (f: () => void) => {
     onFail = f;
 };
 
-const TOKEN_KEY = 'hybrix-api-token';
-const SESSION_KEY = 'hybrix-api-session';
+const TOKEN_KEY = 'vinner-api-token';
+const SESSION_KEY = 'vinner-api-session';
 
 export class ApiError extends Error {
     constructor(
@@ -72,15 +72,16 @@ export const clearToken = () => {
     write(TOKEN_KEY, null);
     write(SESSION_KEY, null);
     try {
-        document.cookie = 'hybrix_in=; Path=/; Max-Age=0'; // the server clears the session cookie itself when it gets the sign-out
+        document.cookie = 'vinner_in=; Path=/; Max-Age=0';
+        document.cookie = 'hybrix_in=; Path=/; Max-Age=0'; // the marker from before the rename; the server clears the session cookie itself when it gets the sign-out
     } catch {
         // no cookies here
     }
 };
-/** The server sets a readable `hybrix_in` marker with the session cookie, so a cookie sign-in is only asked about when one may exist. */
+/** The server sets a readable `vinner_in` marker with the session cookie, so a cookie sign-in is only asked about when one may exist. */
 export const hasSessionHint = () => {
     try {
-        return /(?:^|;\s*)hybrix_in=1/.test(document.cookie);
+        return /(?:^|;\s*)(?:vinner|hybrix)_in=1/.test(document.cookie);
     } catch {
         return false;
     }
@@ -127,7 +128,7 @@ export async function request<T>(path: string, opts: { method?: 'GET' | 'POST'; 
 async function requestInner<T>(path: string, opts: { method?: 'GET' | 'POST'; body?: unknown; timeout?: number; auth?: boolean }): Promise<T> {
     const ctl = new AbortController();
     const t = window.setTimeout(() => ctl.abort(), opts.timeout ?? 20000);
-    const headers: Record<string, string> = { 'x-hybrix-csrf': '1' }; // the server only takes cookie sign-ins with this header (a foreign page cannot send it)
+    const headers: Record<string, string> = { 'x-vinner-csrf': '1' }; // the server only takes cookie sign-ins with this header (a foreign page cannot send it)
     if (opts.body !== undefined) headers['content-type'] = 'application/json';
     const token = opts.auth === false ? null : getToken();
     if (token) headers.authorization = `Bearer ${token}`;
@@ -137,7 +138,7 @@ async function requestInner<T>(path: string, opts: { method?: 'GET' | 'POST'; bo
     } catch {
         onFail?.();
         if (ctl.signal.aborted) {
-            if (!isBackground(path)) window.dispatchEvent(new CustomEvent('hybrix-api-timeout'));
+            if (!isBackground(path)) window.dispatchEvent(new CustomEvent('vinner-api-timeout'));
             throw new ApiError(0, 'The server took too long to answer. Please try again in a moment.', 'timeout');
         }
         throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
@@ -153,7 +154,7 @@ async function requestInner<T>(path: string, opts: { method?: 'GET' | 'POST'; bo
     }
     if (res.status >= 500 && !(data as { maintenance?: unknown })?.maintenance) onFail?.();
     if (res.status === 503 && (data as { maintenance?: unknown })?.maintenance)
-        window.dispatchEvent(new CustomEvent('hybrix-maintenance', { detail: (data as { maintenance: unknown }).maintenance }));
+        window.dispatchEvent(new CustomEvent('vinner-maintenance', { detail: (data as { maintenance: unknown }).maintenance }));
     if (!res.ok) throw new ApiError(res.status, (data as { error?: string })?.error ?? `Request failed (${res.status})`, (data as { code?: string })?.code);
     return data as T;
 }

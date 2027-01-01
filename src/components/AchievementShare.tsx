@@ -29,7 +29,7 @@ export const ShareAchievement = ({ a, clientId, onClose, fresh }: { a: Achieveme
     const svg = useMemo(() => achievementSvg(fmt, a, who), [fmt, a.id]); // eslint-disable-line react-hooks/exhaustive-deps
     const W = 1080;
     const H = fmt === 'story' ? 1920 : 1080;
-    const file = `hybrix-${a.id}-${fmt}.png`;
+    const file = `vinner-${a.id}-${fmt}.png`;
     const caption = `${a.emoji} ${a.title}! Training live with Coach ${coach} on Vinner 💪 ${site} #VinnerStrong`;
     const shareOk = canShareFiles();
     const share = async () => {

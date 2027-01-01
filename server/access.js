@@ -26,8 +26,8 @@ export const accessStatus = (c) => {
     return a.status === 'approved' ? 'approved' : 'pending';
 };
 
-/** Blocking of pending clients is only on when HYBRIX_REQUIRE_VERIFIED is '1' or 'true'. */
-export const requireVerified = (env = {}) => ['1', 'true'].includes(String(env.HYBRIX_REQUIRE_VERIFIED ?? '').trim().toLowerCase());
+/** Blocking of pending clients is only on when VINNER_REQUIRE_VERIFIED is '1' or 'true'. */
+export const requireVerified = (env = {}) => ['1', 'true'].includes(String(env.VINNER_REQUIRE_VERIFIED ?? '').trim().toLowerCase());
 
 /** What the app may show about a client's access. */
 export const publicAccess = (c) => ({ status: accessStatus(c), how: c?.access?.how ?? (c?.access ? '' : 'existing'), email: String(c?.email ?? '').trim(), isGmail: isGmail(c?.email) });

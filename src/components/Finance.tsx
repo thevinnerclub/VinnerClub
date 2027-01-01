@@ -129,7 +129,7 @@ const TrainerFinance = () => {
     return (
         <>
             <Arrange
-                storageKey="hybrix-layout-finance"
+                storageKey="vinner-layout-finance"
                 blocks={[
                     { id: 'kpis', label: 'Key figures', node: (
                         <>
@@ -392,8 +392,8 @@ const ClientPayments = ({ clientId }: { clientId: string }) => {
     return (
         <>
             <Arrange
-                key={`hybrix-layout-payments-${clientId}`}
-                storageKey={`hybrix-layout-payments-${clientId}`}
+                key={`vinner-layout-payments-${clientId}`}
+                storageKey={`vinner-layout-payments-${clientId}`}
                 {...layoutP}
                 blocks={[
                     { id: 'kpis', label: 'Plan and amount due', node: (

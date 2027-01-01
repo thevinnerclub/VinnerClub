@@ -7,15 +7,15 @@ interface CapPlugins {
 }
 interface CapWindow {
     Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: CapPlugins };
-    hybrixNative?: { saveFile: (blob: Blob, name: string, text?: string) => Promise<boolean> };
+    vinnerNative?: { saveFile: (blob: Blob, name: string, text?: string) => Promise<boolean> };
 }
 const w = () => (typeof window === 'undefined' ? ({} as CapWindow) : (window as unknown as CapWindow));
 
-export const isNativeApp = () => !!w().Capacitor?.isNativePlatform?.() || (typeof navigator !== 'undefined' && /VinnerApp\//.test(navigator.userAgent));
+export const isNativeApp = () => !!w().Capacitor?.isNativePlatform?.() || (typeof navigator !== 'undefined' && /(?:Vinner|Hybrix)App\//.test(navigator.userAgent));
 export const appPlatform = (): 'android' | 'ios' | 'web' => {
     const p = w().Capacitor?.getPlatform?.();
     if (p === 'android' || p === 'ios') return p;
-    if (typeof navigator !== 'undefined' && /VinnerApp\/[^(]*\((android|ios)\)/.test(navigator.userAgent)) return /\(ios\)/.test(navigator.userAgent) ? 'ios' : 'android';
+    if (typeof navigator !== 'undefined' && /(?:Vinner|Hybrix)App\/[^(]*\((android|ios)\)/.test(navigator.userAgent)) return /\(ios\)/.test(navigator.userAgent) ? 'ios' : 'android';
     return 'web';
 };
 
@@ -41,12 +41,12 @@ export const nativeSaveFile = async (blob: Blob, name: string, text?: string) =>
 export const installNativeHooks = () => {
     if (!isNativeApp()) return;
     document.documentElement.classList.add('hx-app', `hx-app-${appPlatform()}`);
-    w().hybrixNative = { saveFile: nativeSaveFile };
+    w().vinnerNative = { saveFile: nativeSaveFile };
 };
 
 /** For download code: true when the app handled it. */
 export const saveInApp = async (blob: Blob, name: string, text?: string) => {
-    const h = w().hybrixNative;
+    const h = w().vinnerNative;
     if (!h) return false;
     try {
         return await h.saveFile(blob, name, text);

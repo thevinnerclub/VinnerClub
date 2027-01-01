@@ -20,20 +20,20 @@ const same = (a, b) => {
 };
 
 export const adminFrom = (env) => ({
-    username: String(env.HYBRIX_ADMIN_USERNAME || env.VITE_ADMIN_USERNAME || 'navin').trim().toLowerCase(),
-    password: String(env.HYBRIX_ADMIN_PASSWORD || env.VITE_ADMIN_PASSWORD || 'Vinner@2026'),
+    username: String(env.VINNER_ADMIN_USERNAME || env.VITE_ADMIN_USERNAME || 'navin').trim().toLowerCase(),
+    password: String(env.VINNER_ADMIN_PASSWORD || env.VITE_ADMIN_PASSWORD || 'Vinner@2026'),
 });
 /** Amit: the technical admin, the highest admin level (roles and every technical page). */
 export const techFrom = (env) => ({
-    username: String(env.HYBRIX_TECH_USERNAME || env.VITE_TECH_USERNAME || 'amit').trim().toLowerCase(),
-    password: String(env.HYBRIX_TECH_PASSWORD || env.VITE_TECH_PASSWORD || 'Amit@2026'),
+    username: String(env.VINNER_TECH_USERNAME || env.VITE_TECH_USERNAME || 'amit').trim().toLowerCase(),
+    password: String(env.VINNER_TECH_PASSWORD || env.VITE_TECH_PASSWORD || 'Amit@2026'),
 });
 /** Production (Vercel production, or NODE_ENV=production) must not run with the published default passwords. */
 export const isProduction = (env) => env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production';
 export const defaultPasswordsInUse = (env) => {
     const out = [];
-    if (adminFrom(env).password === 'Vinner@2026') out.push('HYBRIX_ADMIN_PASSWORD');
-    if (techFrom(env).password === 'Amit@2026') out.push('HYBRIX_TECH_PASSWORD');
+    if (adminFrom(env).password === 'Vinner@2026') out.push('VINNER_ADMIN_PASSWORD');
+    if (techFrom(env).password === 'Amit@2026') out.push('VINNER_TECH_PASSWORD');
     return out;
 };
 /** Session version of a password saved in the database: changes with every new password. */
@@ -63,10 +63,13 @@ export const readToken = (secret, token) => {
     }
 };
 // ---- Cookie: the same signed token also travels in an HttpOnly cookie, so a browser that lost its saved token
-// (cleared storage, a home-screen app) is still signed in. `hybrix_in` is a non-secret marker the page can read,
+// (cleared storage, a home-screen app) is still signed in. `vinner_in` is a non-secret marker the page can read,
 // so it only asks the server about a cookie session when one may exist.
-export const COOKIE_NAME = 'hybrix_session';
-export const MARK_NAME = 'hybrix_in';
+export const COOKIE_NAME = 'vinner_session';
+export const MARK_NAME = 'vinner_in';
+// Cookie names from before the rename. Still read, so nobody is signed out, and cleared whenever the new ones are set.
+export const LEGACY_COOKIE_NAME = 'hybrix_session';
+export const LEGACY_MARK_NAME = 'hybrix_in';
 /** A token this old (time since it was last issued) is renewed by the next request. */
 export const RENEW_AFTER_MS = DAY;
 export const parseCookies = (header) => {
@@ -79,12 +82,13 @@ export const parseCookies = (header) => {
 };
 const cookie = (name, value, { secure, httpOnly, maxAge }) =>
     `${name}=${value}; Path=/; SameSite=Lax${httpOnly ? '; HttpOnly' : ''}${secure ? '; Secure' : ''}${maxAge === undefined ? '' : `; Max-Age=${maxAge}; Expires=${new Date(maxAge > 0 ? Date.now() + maxAge * 1000 : 0).toUTCString()}`}`;
+const legacyCleared = (secure) => [cookie(LEGACY_COOKIE_NAME, '', { secure, httpOnly: true, maxAge: 0 }), cookie(LEGACY_MARK_NAME, '', { secure, httpOnly: false, maxAge: 0 })];
 /** Set-Cookie lines for a session. remember=false gives a browser-session cookie (gone when the browser closes). */
 export const sessionCookies = (token, { remember = true, secure = false } = {}) => {
     const maxAge = remember ? SESSION_DAYS * 86400 : undefined;
-    return [cookie(COOKIE_NAME, token, { secure, httpOnly: true, maxAge }), cookie(MARK_NAME, '1', { secure, httpOnly: false, maxAge })];
+    return [cookie(COOKIE_NAME, token, { secure, httpOnly: true, maxAge }), cookie(MARK_NAME, '1', { secure, httpOnly: false, maxAge }), ...legacyCleared(secure)];
 };
-export const clearCookies = ({ secure = false } = {}) => [cookie(COOKIE_NAME, '', { secure, httpOnly: true, maxAge: 0 }), cookie(MARK_NAME, '', { secure, httpOnly: false, maxAge: 0 })];
+export const clearCookies = ({ secure = false } = {}) => [cookie(COOKIE_NAME, '', { secure, httpOnly: true, maxAge: 0 }), cookie(MARK_NAME, '', { secure, httpOnly: false, maxAge: 0 }), ...legacyCleared(secure)];
 
 export const newSession = (kind, ver, clientId) => {
     const now = Date.now();

@@ -16,8 +16,8 @@ import { enablePush, needsHomeScreen, pushIsOn, pushSupported, testPush, type Pu
 import { audioContext, soundReady } from './useSpeaking';
 
 const RING_MS = 45000;
-const SEEN_KEY = 'hybrix-ring-seen';
-const ANSWER_KEY = 'hybrix-answered';
+const SEEN_KEY = 'vinner-ring-seen';
+const ANSWER_KEY = 'vinner-answered';
 
 /** The client tapped a call alert: open the call screen without ringing again. */
 const markAnswered = () => {
@@ -49,9 +49,9 @@ if (typeof window !== 'undefined') {
         // fine
     }
     navigator.serviceWorker?.addEventListener('message', (e) => {
-        if ((e.data as { hybrix?: string } | null)?.hybrix === 'answer') {
+        if ((e.data as { vinner?: string } | null)?.vinner === 'answer') {
             markAnswered();
-            window.dispatchEvent(new Event('hybrix-answer'));
+            window.dispatchEvent(new Event('vinner-answer'));
         }
     });
 }
@@ -88,12 +88,12 @@ export const alertsSupported = () => typeof window !== 'undefined' && 'Notificat
 /** A system notification; via the service worker when there is one (Android needs that). */
 const notify = async (title: string, body: string) => {
     if (!alertsSupported() || Notification.permission !== 'granted') return null;
-    const opts = { body, tag: 'hybrix-call', renotify: true, requireInteraction: true, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' } as NotificationOptions;
+    const opts = { body, tag: 'vinner-call', renotify: true, requireInteraction: true, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' } as NotificationOptions;
     try {
         const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
         if (reg) {
             await reg.showNotification(title, opts);
-            return () => reg.getNotifications({ tag: 'hybrix-call' }).then((ns) => ns.forEach((n) => n.close())).catch(() => undefined);
+            return () => reg.getNotifications({ tag: 'vinner-call' }).then((ns) => ns.forEach((n) => n.close())).catch(() => undefined);
         }
         const n = new Notification(title, opts);
         n.onclick = () => {
@@ -187,8 +187,8 @@ export const IncomingCall = () => {
             setQuiet(true);
             setPhase('ringing');
         };
-        window.addEventListener('hybrix-answer', f);
-        return () => window.removeEventListener('hybrix-answer', f);
+        window.addEventListener('vinner-answer', f);
+        return () => window.removeEventListener('vinner-answer', f);
     }, [c.clientCallOpen]);
 
     // Keep this browser's call alerts registered for whoever is signed in
@@ -344,7 +344,7 @@ export const AlertsPrompt = () => {
     const [busy, setBusy] = useState(false);
     const [hidden, setHidden] = useState(() => {
         try {
-            return window.localStorage.getItem('hybrix-alerts-prompt') === 'off';
+            return window.localStorage.getItem('vinner-alerts-prompt') === 'off';
         } catch {
             return false;
         }
@@ -358,7 +358,7 @@ export const AlertsPrompt = () => {
     const hide = () => {
         setHidden(true);
         try {
-            window.localStorage.setItem('hybrix-alerts-prompt', 'off');
+            window.localStorage.setItem('vinner-alerts-prompt', 'off');
         } catch {
             // fine
         }

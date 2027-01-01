@@ -107,8 +107,8 @@ export const ClientProfile = ({ clientId }: { clientId: string }) => {
             <ProfileChecklist clientId={c.id} />
 
             <Arrange
-                key={`hybrix-layout-profile-${c.id}`}
-                storageKey={`hybrix-layout-profile-${c.id}`}
+                key={`vinner-layout-profile-${c.id}`}
+                storageKey={`vinner-layout-profile-${c.id}`}
                 {...layoutP}
                 blocks={[
                     {

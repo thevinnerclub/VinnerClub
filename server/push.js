@@ -1,6 +1,6 @@
 // Web Push for call alerts: the server sends a notification to a client's phone or laptop when Navin
 // starts a session with them, even when Vinner is closed or the phone is locked.
-// Uses the "web-push" package (VAPID). Keys come from HYBRIX_VAPID_PUBLIC_KEY / HYBRIX_VAPID_PRIVATE_KEY,
+// Uses the "web-push" package (VAPID). Keys come from VINNER_VAPID_PUBLIC_KEY / VINNER_VAPID_PRIVATE_KEY,
 // or are created once and kept in the database. Subscriptions are kept in hx_meta ("push_subs"), one per
 // browser (endpoint), so a phone signed in by another client moves to that client.
 let cached = null;
@@ -36,8 +36,8 @@ export function createPush({ store, env = {}, log = console, lib }) {
             missingWarned = true;
             return null;
         }
-        let pub = env.HYBRIX_VAPID_PUBLIC_KEY;
-        let priv = env.HYBRIX_VAPID_PRIVATE_KEY;
+        let pub = env.VINNER_VAPID_PUBLIC_KEY;
+        let priv = env.VINNER_VAPID_PRIVATE_KEY;
         if (!pub || !priv) {
             pub = await store.getMeta('vapid_public');
             priv = await store.getMeta('vapid_private');
@@ -49,7 +49,7 @@ export function createPush({ store, env = {}, log = console, lib }) {
                 await store.setMeta('vapid_private', priv);
             }
         }
-        wp.setVapidDetails(env.HYBRIX_VAPID_SUBJECT || (env.OFFICIAL_EMAIL ? 'mailto:' + env.OFFICIAL_EMAIL : 'mailto:admin@vinner.club'), pub, priv);
+        wp.setVapidDetails(env.VINNER_VAPID_SUBJECT || (env.OFFICIAL_EMAIL ? 'mailto:' + env.OFFICIAL_EMAIL : 'mailto:admin@vinner.club'), pub, priv);
         return { wp, pub };
     };
     const get = () =>
@@ -103,7 +103,7 @@ export function createPush({ store, env = {}, log = console, lib }) {
             await Promise.all(
                 subs.map(async (s) => {
                     try {
-                        await p.wp.sendNotification(s.sub, JSON.stringify(payload), { TTL: payload.ttl ?? 120, urgency: payload.type === 'call' || payload.type === 'security' ? 'high' : 'normal', ...(payload.type === 'call' ? { topic: 'hybrixcall' } : {}) });
+                        await p.wp.sendNotification(s.sub, JSON.stringify(payload), { TTL: payload.ttl ?? 120, urgency: payload.type === 'call' || payload.type === 'security' ? 'high' : 'normal', ...(payload.type === 'call' ? { topic: 'vinnercall' } : {}) });
                         sent += 1;
                     } catch (e) {
                         if (e?.statusCode === 404 || e?.statusCode === 410) gone.push(s.sub.endpoint);

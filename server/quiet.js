@@ -6,14 +6,14 @@
 // the memory at once.
 //
 // As a safety net (for example a second server, or `npm run db:*` scripts writing directly), the memory is checked
-// against the database every HYBRIX_QUIET_CHECK_SECONDS: 30 minutes on a normal server, 20 seconds on Vercel,
+// against the database every VINNER_QUIET_CHECK_SECONDS: 30 minutes on a normal server, 20 seconds on Vercel,
 // where several copies of the API can run side by side.
 const SETTLE_MS = 20000; // after a write, keep asking the database for a moment (slow transactions can commit late)
 
 export function quietStore(store, env = {}) {
     if (store.__quiet) return store;
     const serverless = !!(env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY);
-    const checkMs = (Number(env.HYBRIX_QUIET_CHECK_SECONDS) || (serverless ? 20 : 1800)) * 1000;
+    const checkMs = (Number(env.VINNER_QUIET_CHECK_SECONDS) || (serverless ? 20 : 1800)) * 1000;
     let known = -1; // latest revision we are sure of
     let knownAt = 0;
     let lastWrite = 0;

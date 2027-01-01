@@ -114,7 +114,7 @@ export const LiveStage = ({ live: liveAll }: { live: Session[] }) => {
     // Spotlight: show the pinned client's workout beside their video (remembered)
     const [spotPlan, setSpotPlanRaw] = useState(() => {
         try {
-            return window.localStorage.getItem('hybrix-spot-workout') !== 'off';
+            return window.localStorage.getItem('vinner-spot-workout') !== 'off';
         } catch {
             return true;
         }
@@ -122,7 +122,7 @@ export const LiveStage = ({ live: liveAll }: { live: Session[] }) => {
     const setSpotPlan = (v: boolean) => {
         setSpotPlanRaw(v);
         try {
-            window.localStorage.setItem('hybrix-spot-workout', v ? 'on' : 'off');
+            window.localStorage.setItem('vinner-spot-workout', v ? 'on' : 'off');
         } catch {
             /* fine */
         }

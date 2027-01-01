@@ -317,7 +317,7 @@ export const ClientPanel = ({ session, hideWorkout = false }: { session: Session
     );
 };
 
-const TAB_KEY = 'hybrix-panel-tab';
+const TAB_KEY = 'vinner-panel-tab';
 type PanelTab = 'workout' | 'chat' | 'info';
 const readTab = (): PanelTab => {
     try {

@@ -7,7 +7,7 @@ import { signalingStats } from './signaling.js';
 import { iceServersFor, turnProvider } from './turn.js';
 
 const started = Date.now();
-let pkg = { name: 'hybrix-portal', version: '0.0.0' };
+let pkg = { name: 'vinner-portal', version: '0.0.0' };
 try {
     pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8'));
 } catch {
@@ -17,7 +17,7 @@ try {
 /** The commit being run: from the host, or the local git checkout. */
 const commit = () => {
     const e = process.env;
-    const fromHost = e.HYBRIX_COMMIT || e.VERCEL_GIT_COMMIT_SHA || e.RENDER_GIT_COMMIT || e.RAILWAY_GIT_COMMIT_SHA || e.SOURCE_VERSION || '';
+    const fromHost = e.VINNER_COMMIT || e.VERCEL_GIT_COMMIT_SHA || e.RENDER_GIT_COMMIT || e.RAILWAY_GIT_COMMIT_SHA || e.SOURCE_VERSION || '';
     if (fromHost) return { sha: fromHost.slice(0, 12), branch: e.VERCEL_GIT_COMMIT_REF || e.RENDER_GIT_BRANCH || e.RAILWAY_GIT_BRANCH || '', message: (e.VERCEL_GIT_COMMIT_MESSAGE || '').slice(0, 120) };
     try {
         const g = path.resolve(process.cwd(), '.git');
@@ -53,10 +53,10 @@ const hosting = () => {
 const checks = (env, ice, db, push) => {
     const out = [];
     const add = (level, title, fix) => out.push({ level, title, fix });
-    if (!env.HYBRIX_ADMIN_PASSWORD && !env.VITE_ADMIN_PASSWORD) add('bad', 'The admin password is the default one', 'Set HYBRIX_ADMIN_PASSWORD on the server.');
-    if (!env.HYBRIX_TECH_PASSWORD && !env.VITE_TECH_PASSWORD) add('bad', "Amit's (technical admin) password is the default one", 'Set HYBRIX_TECH_PASSWORD on the server (sign-in: amit).');
+    if (!env.VINNER_ADMIN_PASSWORD && !env.VITE_ADMIN_PASSWORD) add('bad', 'The admin password is the default one', 'Set VINNER_ADMIN_PASSWORD on the server.');
+    if (!env.VINNER_TECH_PASSWORD && !env.VITE_TECH_PASSWORD) add('bad', "Amit's (technical admin) password is the default one", 'Set VINNER_TECH_PASSWORD on the server (sign-in: amit).');
     if (db.kind === 'file') add('warn', 'Data is in a file on this machine, not a database', 'Set DATABASE_URL to your Neon connection string.');
-    if (!env.HYBRIX_TOKEN_SECRET) add('warn', 'Sign-in tokens use a secret kept in the database', 'Optional: set HYBRIX_TOKEN_SECRET so it stays the same if the database is replaced.');
+    if (!env.VINNER_TOKEN_SECRET) add('warn', 'Sign-in tokens use a secret kept in the database', 'Optional: set VINNER_TOKEN_SECRET so it stays the same if the database is replaced.');
     if (ice.mode === 'stun-only') add('warn', 'No TURN server for calls', 'Some calls fail on mobile data and office Wi-Fi. Add Cloudflare or Metered TURN keys (see DEPLOY.md).');
     if (!push) add('warn', 'Call alerts are off', 'Run npm install so the web-push package is there.');
     if (String(env.VITE_DATA_MODE || 'auto') !== 'cloud' && !hosting().platform.startsWith('This computer')) add('info', 'The app can fall back to browser-only demo mode', 'Set VITE_DATA_MODE=cloud in production.');

@@ -193,7 +193,7 @@ export const Shell = () => {
     }, [auth, hash, setHash, setView]);
     const [booted, setBooted] = useState(() => {
         try {
-            return window.sessionStorage.getItem('hybrix-booted') === '1';
+            return window.sessionStorage.getItem('vinner-booted') === '1';
         } catch {
             return false;
         }
@@ -213,7 +213,7 @@ export const Shell = () => {
     const finishBoot = useCallback(() => {
         setBooted(true);
         try {
-            window.sessionStorage.setItem('hybrix-booted', '1');
+            window.sessionStorage.setItem('vinner-booted', '1');
         } catch {
             // private mode: show the splash next time too
         }

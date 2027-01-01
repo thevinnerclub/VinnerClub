@@ -13,7 +13,7 @@ const check = (cond, label) => {
     console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}`);
     if (!cond) failed++;
 };
-const TEST_ENV = { HYBRIX_ADMIN_PASSWORD: 'zz-test-admin-pass', HYBRIX_TECH_PASSWORD: 'zz-test-tech-pass', HYBRIX_TOKEN_SECRET: 'zz-test-token-secret' };
+const TEST_ENV = { VINNER_ADMIN_PASSWORD: 'zz-test-admin-pass', VINNER_TECH_PASSWORD: 'zz-test-tech-pass', VINNER_TOKEN_SECRET: 'zz-test-token-secret' };
 const quiet = { warn() { }, error: console.error };
 
 /** One browser: sends messages and long-polls its inbox through an API instance's handler. */
@@ -59,7 +59,7 @@ const settle = async (...peers) => {
         clients: ids.map((id, i) => ({ id, name: `Client ${id}`, phone: `+91 98110 4512${i}`, login: login(`user-${id}`) })),
         templates: [], sessions: [], invoices: [], expenses: [], library: [], logs: [], weights: [], progression: {}, theme: {}, reports: {},
     };
-    let r = await call('POST', '/api/auth/login', { username: 'navin', password: TEST_ENV.HYBRIX_ADMIN_PASSWORD });
+    let r = await call('POST', '/api/auth/login', { username: 'navin', password: TEST_ENV.VINNER_ADMIN_PASSWORD });
     assert.equal(r.status, 200);
     const staffToken = r.body.token;
     r = await call('POST', '/api/import', { state }, staffToken);
@@ -234,7 +234,7 @@ if (process.env.SIGNAL_TEST_DB === '1') {
         const env = { ...TEST_ENV };
         const apiA = createApi({ store: storeA, env, log: quiet });
         const apiB = createApi({ store: storeB, env, log: quiet });
-        const staffToken = signToken(env.HYBRIX_TOKEN_SECRET, { k: 'admin', v: adminVer(adminFrom(env)), exp: Date.now() + 600000 });
+        const staffToken = signToken(env.VINNER_TOKEN_SECRET, { k: 'admin', v: adminVer(adminFrom(env)), exp: Date.now() + 600000 });
         const T = 'zz-test-t';
         const code = 'zzt-test-zzt';
         const hostKey = 'zz-test-host-key-0123';

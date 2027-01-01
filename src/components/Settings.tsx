@@ -117,7 +117,7 @@ const CallCheck = () => {
                     {row(r.stun, 'Direct connection', r.stun ? 'This device can reach the internet for calls.' : "Couldn't reach the public STUN server.")}
                     {!r.turnConfigured
                         ? row(false, 'TURN server', 'Not set up yet. Calls may fail on mobile data and office Wi-Fi. See deploy/coturn/SETUP.md.')
-                        : row(r.turn, 'TURN server', r.turn ? `Answering${r.turnTcp ? ', including over TCP/TLS for strict networks' : ''}. Calls that can't connect directly will go through it.` : "Set up but not answering: check its address, ports and that HYBRIX_TURN_SECRET matches static-auth-secret.")}
+                        : row(r.turn, 'TURN server', r.turn ? `Answering${r.turnTcp ? ', including over TCP/TLS for strict networks' : ''}. Calls that can't connect directly will go through it.` : "Set up but not answering: check its address, ports and that VINNER_TURN_SECRET matches static-auth-secret.")}
                 </ul>
             )}
             {r?.error && <p style={{ color: 'var(--bad)', fontSize: 13 }}>{r.error}</p>}
@@ -355,7 +355,7 @@ const GeneralSettings = ({ part }: { part: GeneralPart }) => {
 
 // ---- Tabs, in two groups: coaching (Navin) and technical (Amit; Navin can open them too). ----
 export type SettingsTab = 'clientapp' | 'sessions' | 'notify' | 'connect' | 'team' | 'performance' | 'usage' | 'video' | 'system' | 'data' | 'apps' | 'metrics' | 'design';
-const TAB_KEY = 'hybrix-settings-tab';
+const TAB_KEY = 'vinner-settings-tab';
 interface TabDef {
     id: SettingsTab;
     label: string;
@@ -389,7 +389,7 @@ export const openSettingsTab = (t: SettingsTab | 'general') => {
     } catch {
         // fine
     }
-    window.dispatchEvent(new CustomEvent('hybrix-settings-tab', { detail: v }));
+    window.dispatchEvent(new CustomEvent('vinner-settings-tab', { detail: v }));
 };
 const readTab = (): SettingsTab | null => {
     try {
@@ -414,8 +414,8 @@ export const Settings = () => {
             const d = (e as CustomEvent<string>).detail;
             setWant(OLD[d] ?? (d as SettingsTab));
         };
-        window.addEventListener('hybrix-settings-tab', f);
-        return () => window.removeEventListener('hybrix-settings-tab', f);
+        window.addEventListener('vinner-settings-tab', f);
+        return () => window.removeEventListener('vinner-settings-tab', f);
     }, []);
     const pick = (t: SettingsTab) => {
         setWant(t);

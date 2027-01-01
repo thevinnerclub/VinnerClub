@@ -195,7 +195,7 @@ export const AppBuilds = () => {
                             <ol className="xssteps">
                                 <li>
                                     <span>
-                                        Put this project in a <b>GitHub repository</b> (private is fine). It already has the build recipe: <Code text=".github/workflows/hybrix-apps.yml" onCopied={() => notify('Copied')} />
+                                        Put this project in a <b>GitHub repository</b> (private is fine). It already has the build recipe: <Code text=".github/workflows/vinner-apps.yml" onCopied={() => notify('Copied')} />
                                     </span>
                                 </li>
                                 <li>
@@ -205,12 +205,12 @@ export const AppBuilds = () => {
                                 </li>
                                 <li>
                                     <span>
-                                        Add to the server settings and restart: <Code text="HYBRIX_GITHUB_REPO" onCopied={() => notify('Copied')} /> (owner/repo) and <Code text="HYBRIX_GITHUB_TOKEN" onCopied={() => notify('Copied')} />. Branch other than main: <Code text="HYBRIX_GITHUB_REF" onCopied={() => notify('Copied')} />
+                                        Add to the server settings and restart: <Code text="VINNER_GITHUB_REPO" onCopied={() => notify('Copied')} /> (owner/repo) and <Code text="VINNER_GITHUB_TOKEN" onCopied={() => notify('Copied')} />. Branch other than main: <Code text="VINNER_GITHUB_REF" onCopied={() => notify('Copied')} />
                                     </span>
                                 </li>
                             </ol>
                             <small className="muted">
-                                Using GitLab instead: <code>HYBRIX_GITLAB_PROJECT</code>, <code>HYBRIX_GITLAB_TOKEN</code> (api scope), the project has <code>.gitlab-ci.yml</code>. iPhone builds on GitLab.com need a paid plan (Mac runners). Details in mobile/README.md.
+                                Using GitLab instead: <code>VINNER_GITLAB_PROJECT</code>, <code>VINNER_GITLAB_TOKEN</code> (api scope), the project has <code>.gitlab-ci.yml</code>. iPhone builds on GitLab.com need a paid plan (Mac runners). Details in mobile/README.md.
                             </small>
                         </div>
                     </details>

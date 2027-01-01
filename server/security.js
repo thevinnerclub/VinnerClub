@@ -64,7 +64,7 @@ export function createSecurity({ store, push, usage, maintenance, env = {}, log 
         if (now() - last < coolMs) return 0;
         cool.set(type, now());
         await store.audit('system', 'security_alert', { type, title, body });
-        const r = await push.send('tech', { type: 'security', title, body, tag: `hybrix-sec-${type}`, url: '/', ttl: 6 * 3600 }).catch(() => ({ sent: 0 }));
+        const r = await push.send('tech', { type: 'security', title, body, tag: `vinner-sec-${type}`, url: '/', ttl: 6 * 3600 }).catch(() => ({ sent: 0 }));
         return r.sent || 0;
     };
 

@@ -17,7 +17,7 @@ export const DEFAULT_ROLES: Roles = {
     tech: { name: 'Amit', title: 'Technical admin' },
     techUsername: 'amit',
 };
-const LOCAL = 'hybrix-roles-v4';
+const LOCAL = 'vinner-roles-v4';
 type Old = Partial<Roles> & { owner?: { name?: string; title?: string } };
 const fill = (r: Old | null): Roles => {
     const t = r?.tech ?? r?.owner ?? {};

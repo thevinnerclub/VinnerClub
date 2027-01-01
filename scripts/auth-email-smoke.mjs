@@ -9,7 +9,7 @@ import { resetEmail, verifyEmail } from '../server/authmail.js';
 import { fileStore } from '../server/store.js';
 
 const BASE = 'https://app.vinner.test';
-const env = { HYBRIX_ADMIN_PASSWORD: 'AdminPass#2026', HYBRIX_TECH_PASSWORD: 'TechPass#2026', HYBRIX_TOKEN_SECRET: 'test-secret-test-secret-test-secret', HYBRIX_PUBLIC_URL: `${BASE}/` };
+const env = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: 'test-secret-test-secret-test-secret', VINNER_PUBLIC_URL: `${BASE}/` };
 const logged = [];
 const log = { warn: (...a) => logged.push(a.join(' ')), error: (...a) => logged.push(a.join(' ')), info: (...a) => logged.push(a.join(' ')) };
 const ok = (name) => console.log(`  ok  ${name}`);
@@ -23,14 +23,14 @@ const make = async (extraEnv = {}) => {
     const api = createApi({ store, env: { ...env, ...extraEnv }, log, now: () => x.clock, sendMail: async (to, subject, html, text) => void x.mails.push({ to, subject, html, text }) });
     x.call = (method, path, body, token, headers = {}) => api.handle({ method, path, body, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, ip: x.fixedIp ?? `ip-${x.n++}` });
     const signIn = async (u, pw) => (await x.call('POST', '/api/auth/login', { username: u, password: pw })).body.token;
-    const navin = await signIn('navin', env.HYBRIX_ADMIN_PASSWORD);
+    const navin = await signIn('navin', env.VINNER_ADMIN_PASSWORD);
     const state = {
         version: 17,
         trainer: { id: 't-1', name: 'Navin', email: 'navin@vinner.club' },
         clients: [
-            { id: 'c-1', name: 'Priya <script>alert(1)</script>', phone: '+91 98110 45120', email: 'priya@gmail.com', login: login('priya', 'hybrix123') },
-            { id: 'c-2', name: 'Meera', phone: '+91 99860 23315', email: 'meera@gmail.com', login: login('meera', 'hybrix123') },
-            { id: 'c-3', name: 'Arjun', phone: '+91 99860 23314', login: login('arjun', 'hybrix123') },
+            { id: 'c-1', name: 'Priya <script>alert(1)</script>', phone: '+91 98110 45120', email: 'priya@gmail.com', login: login('priya', 'vinner123') },
+            { id: 'c-2', name: 'Meera', phone: '+91 99860 23315', email: 'meera@gmail.com', login: login('meera', 'vinner123') },
+            { id: 'c-3', name: 'Arjun', phone: '+91 99860 23314', login: login('arjun', 'vinner123') },
         ],
         templates: [], sessions: [], invoices: [], expenses: [], library: [], logs: [], weights: [], progression: {}, theme: {}, reports: {},
     };
@@ -53,7 +53,7 @@ assert.equal(m1.to, 'priya@gmail.com');
 assert(m1.text && /\d{6}/.test(m1.text), 'plain-text part');
 const link1 = tokenFrom(m1);
 assert(link1, 'token in text');
-assert(m1.text.includes(`${BASE}/#reset=${link1}`), 'link built from HYBRIX_PUBLIC_URL');
+assert(m1.text.includes(`${BASE}/#reset=${link1}`), 'link built from VINNER_PUBLIC_URL');
 assert(m1.html.includes(`${BASE}/#reset=${link1}`));
 assert(!/<script>/.test(m1.html), 'no markup from the name');
 ok('reset email has code, link and a plain-text part');
@@ -81,7 +81,7 @@ assert.equal((await asLink(a, link1, 'short')).status, 400);
 r = await asLink(a, link1);
 assert.equal(r.status, 200);
 assert.equal((await a.call('POST', '/api/auth/login', { username: 'priya', password: 'NewPass#2026' })).status, 200);
-assert.equal((await a.call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123' })).status, 401);
+assert.equal((await a.call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123' })).status, 401);
 ok('link resets the password');
 assert.equal((await asLink(a, link1, 'Another#2026')).status, 400);
 assert.equal((await a.call('POST', '/api/auth/login', { username: 'priya', password: 'Another#2026' })).status, 401);
@@ -141,16 +141,16 @@ for (let i = 0; i < 8; i++) assert.equal((await asLink(lim, 'b'.repeat(64))).sta
 assert.equal((await asLink(lim, good)).status, 429);
 ok('bad link attempts are rate limited');
 // without a public address there is no link, only the code
-const c = await make({ HYBRIX_PUBLIC_URL: '' });
+const c = await make({ VINNER_PUBLIC_URL: '' });
 await ask(c, 'priya');
 assert(!/#reset=/.test(c.mails[0].html + c.mails[0].text));
 assert(/^\d{6}$/.test(codeFrom(c.mails[0])));
 assert.equal((await c.call('POST', '/api/auth/reset/confirm', { username: 'priya', code: codeFrom(c.mails[0]), newPassword: 'CodeOnly#2026' })).status, 200);
-ok('no HYBRIX_PUBLIC_URL: code only, no link');
+ok('no VINNER_PUBLIC_URL: code only, no link');
 
 // ---- client Gmail verification by code ----
 const v = await make();
-const tok = await v.signIn('priya', 'hybrix123');
+const tok = await v.signIn('priya', 'vinner123');
 r = await v.call('POST', '/api/verify/code/send', {}, tok);
 assert.equal(r.status, 200);
 const vm = v.mails[0];
@@ -167,14 +167,14 @@ assert.equal(v.mails.length, 1);
 
 // ---- enforcement is an env toggle: off (default) lets a pending Gmail client in; on limits them to /api/verify ----
 for (const [flag, expected] of [['', 200], ['1', 403]]) {
-    const e = await make({ HYBRIX_REQUIRE_VERIFIED: flag });
-    const hina = { id: 'c-9', name: 'Hina', phone: '+91 99000 33333', email: 'hina@gmail.com', login: login('hina', 'hybrix123') };
+    const e = await make({ VINNER_REQUIRE_VERIFIED: flag });
+    const hina = { id: 'c-9', name: 'Hina', phone: '+91 99000 33333', email: 'hina@gmail.com', login: login('hina', 'vinner123') };
     assert.equal((await e.call('POST', '/api/sync', { changes: [{ kind: 'clients', id: hina.id, data: hina }] }, e.navin)).status, 200); // a new client starts pending
-    const t2 = await e.signIn('hina', 'hybrix123');
+    const t2 = await e.signIn('hina', 'vinner123');
     assert.equal((await e.call('GET', '/api/state', null, t2)).status, expected, `REQUIRE_VERIFIED=${flag || 'off'}`);
     assert.equal((await e.call('POST', '/api/verify/code/send', {}, t2)).status, 200);
 }
-ok('HYBRIX_REQUIRE_VERIFIED off: app open; on: only verification until the code is entered');
+ok('VINNER_REQUIRE_VERIFIED off: app open; on: only verification until the code is entered');
 
 // ---- nothing secret in the logs ----
 const all = logged.join('\n');

@@ -1,4 +1,4 @@
-// Test of Gmail verification codes, the approval list and the HYBRIX_REQUIRE_VERIFIED switch, with in-memory
+// Test of Gmail verification codes, the approval list and the VINNER_REQUIRE_VERIFIED switch, with in-memory
 // stores, a fake clock and a captured mailer (no email is sent).
 //   npm run test:access
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { fileStore } from '../server/store.js';
 
 const ok = (name) => console.log(`  ok  ${name}`);
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
-const login = (u, pw = 'hybrix123') => ({ username: u, salt: 's', hash: hashPassword('s', pw), version: 1, updatedAt: '' });
+const login = (u, pw = 'vinner123') => ({ username: u, salt: 's', hash: hashPassword('s', pw), version: 1, updatedAt: '' });
 const codeFrom = (m) => /letter-spacing:8px[^>]*>(\d{6})</.exec(m.html)[1];
 
 // Pure helpers
@@ -24,12 +24,12 @@ assert.equal(accessStatus({ email: 'x@gmail.com', access: initialAccess('x@gmail
 assert.equal(accessStatus({ email: 'x@gmail.com', access: { status: 'rejected' } }), 'rejected');
 assert.equal(accessStatus({ email: 'x@gmail.com', access: { status: 'verified', how: 'existing' } }), 'verified');
 assert.equal(requireVerified({}), false);
-assert.equal(requireVerified({ HYBRIX_REQUIRE_VERIFIED: '0' }), false);
-assert.equal(requireVerified({ HYBRIX_REQUIRE_VERIFIED: 'true' }), true);
+assert.equal(requireVerified({ VINNER_REQUIRE_VERIFIED: '0' }), false);
+assert.equal(requireVerified({ VINNER_REQUIRE_VERIFIED: 'true' }), true);
 assert.equal(publicAccess({ email: 'x@gmail.com', access: initialAccess('x@gmail.com') }).isGmail, true);
 ok('accessStatus, requireVerified, publicAccess');
 
-const baseEnv = { HYBRIX_ADMIN_PASSWORD: 'AdminPass#2026', HYBRIX_TECH_PASSWORD: 'TechPass#2026', HYBRIX_TOKEN_SECRET: 'test-secret-test-secret-test-secret', HYBRIX_PUBLIC_URL: 'https://app.example' };
+const baseEnv = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: 'test-secret-test-secret-test-secret', VINNER_PUBLIC_URL: 'https://app.example' };
 const state = {
     version: 17,
     trainer: { id: 't-1', name: 'Navin', email: 'navin@vinner.club' },
@@ -55,8 +55,8 @@ const rig = async (extraEnv = {}) => {
     });
     r.call = (method, path, body, token) => r.api.handle({ method, path, body, headers: token ? { authorization: `Bearer ${token}` } : {}, ip: `ip-${r.n++}` });
     r.signIn = async (u, pw) => (await r.call('POST', '/api/auth/login', { username: u, password: pw })).body.token;
-    r.navin = await r.signIn('navin', baseEnv.HYBRIX_ADMIN_PASSWORD);
-    r.amit = await r.signIn('amit', baseEnv.HYBRIX_TECH_PASSWORD);
+    r.navin = await r.signIn('navin', baseEnv.VINNER_ADMIN_PASSWORD);
+    r.amit = await r.signIn('amit', baseEnv.VINNER_TECH_PASSWORD);
     assert.equal((await r.call('POST', '/api/import', { state }, r.navin)).status, 200);
     r.put = (data, token = r.navin) => r.call('POST', '/api/sync', { changes: [{ kind: 'clients', id: data.id, data }] }, token);
     r.rec = async (id) => (await r.store.get('clients', id)).data;
@@ -66,7 +66,7 @@ const rig = async (extraEnv = {}) => {
 
 // ---- Flag OFF (default) ----
 const a = await rig();
-let priyaTok = await a.signIn('priya', 'hybrix123');
+let priyaTok = await a.signIn('priya', 'vinner123');
 assert(priyaTok);
 assert.equal(accessStatus(await a.rec('c-old')), 'verified');
 ok('existing client without access is verified and signs in');
@@ -86,7 +86,7 @@ assert.equal((await a.rec('c-n')).access.status, 'pending');
 ok('access in an incoming client record is ignored');
 
 // A client cannot set access
-const nehaTok = await a.signIn('neha', 'hybrix123');
+const nehaTok = await a.signIn('neha', 'vinner123');
 assert(nehaTok);
 let r = await a.put({ ...(await a.rec('c-g')), access: { status: 'approved', how: 'approval', at: '', by: 'x' }, weightKg: 70 }, nehaTok);
 assert.equal(r.status, 200);
@@ -94,7 +94,7 @@ assert.equal((await a.rec('c-g')).access.status, 'pending');
 ok('client cannot set access through /api/sync');
 // Flag off: pending clients sign in and sync
 assert.equal((await a.call('GET', '/api/state', null, nehaTok)).status, 200);
-assert.equal((await a.call('POST', '/api/auth/login', { username: 'neha', password: 'hybrix123' })).status, 200);
+assert.equal((await a.call('POST', '/api/auth/login', { username: 'neha', password: 'vinner123' })).status, 200);
 ok('flag OFF: pending clients sign in and sync normally');
 
 // Changing the email starts over
@@ -118,7 +118,7 @@ assert.equal((await a.call('POST', '/api/verify/code/send', {})).status, 401);
 const corpTok = await a.signIn('rahul', 'x'); // no login yet
 assert.equal(corpTok, undefined);
 await a.put({ ...(await a.rec('c-n')), login: login('rahul') });
-const rahulTok = await a.signIn('rahul', 'hybrix123');
+const rahulTok = await a.signIn('rahul', 'vinner123');
 r = await a.call('POST', '/api/verify/code/send', {}, rahulTok);
 assert.equal(r.status, 400);
 assert(/Gmail/.test(r.body.error));
@@ -177,7 +177,7 @@ ok('audit rows for otp_sent, otp_failed, otp_locked, email_verified (no codes)')
 
 // Expiry after 10 minutes, and 5 per hour
 await a.put({ id: 'c-h', name: 'Hina', phone: '+91 99000 33333', email: 'hina@gmail.com', login: login('hina') });
-const hinaTok = await a.signIn('hina', 'hybrix123');
+const hinaTok = await a.signIn('hina', 'vinner123');
 assert.equal((await a.call('POST', '/api/verify/code/send', {}, hinaTok)).status, 200);
 const ch = codeFrom(a.mails[a.mails.length - 1]);
 a.tick(10 * 60e3 + 1000);
@@ -258,18 +258,18 @@ ok('Approve is non-Gmail only; Mark verified is Gmail only; off still works');
 
 // Reject blocks sign-in (flag OFF) and kills a live token; reopen undoes it
 await a.put({ id: 'c-r', name: 'Ravi', phone: '+91 99000 77777', email: 'ravi@corp.com', login: login('ravi') });
-const raviTok = await a.signIn('ravi', 'hybrix123');
+const raviTok = await a.signIn('ravi', 'vinner123');
 assert.equal((await a.call('GET', '/api/auth/me', null, raviTok)).status, 200);
 assert.equal((await a.call('POST', '/api/approvals/reject', { clientId: 'c-r', reason: 'Not a client' }, a.navin)).status, 200);
 assert.equal((await a.call('GET', '/api/auth/me', null, raviTok)).status, 401);
-r = await a.call('POST', '/api/auth/login', { username: 'ravi', password: 'hybrix123' });
+r = await a.call('POST', '/api/auth/login', { username: 'ravi', password: 'vinner123' });
 assert.equal(r.status, 403);
 assert.equal(r.body.code, 'rejected');
 assert.equal(accessStatus(await a.rec('c-r')), 'rejected');
 ok('reject blocks sign-in and ends the existing session (flag OFF)');
 assert.equal((await a.call('POST', '/api/approvals/reopen', { clientId: 'c-r' }, a.amit)).status, 200);
 assert.equal(accessStatus(await a.rec('c-r')), 'pending');
-assert.equal((await a.call('POST', '/api/auth/login', { username: 'ravi', password: 'hybrix123' })).status, 200);
+assert.equal((await a.call('POST', '/api/auth/login', { username: 'ravi', password: 'vinner123' })).status, 200);
 ok('reopen puts a rejected client back to pending');
 const audit2 = await a.store.auditList({ limit: 400 });
 for (const act of ['client_approved', 'client_rejected', 'client_access', 'email_sent', 'email_failed']) assert(audit2.some((y) => y.action === act), act);
@@ -283,16 +283,16 @@ assert(m.body.verification.otpSent >= 1);
 ok('metrics: clients.byAccessStatus and verification counts');
 
 // ---- Flag ON ----
-const b = await rig({ HYBRIX_REQUIRE_VERIFIED: '1' });
+const b = await rig({ VINNER_REQUIRE_VERIFIED: '1' });
 await b.put({ id: 'c-g', name: 'Neha', phone: '+91 99000 11111', email: 'neha@gmail.com', login: login('neha') });
 await b.put({ id: 'c-n', name: 'Rahul', phone: '+91 99000 22222', email: 'rahul@corp.com', login: login('rahul') });
-r = await b.call('POST', '/api/auth/login', { username: 'rahul', password: 'hybrix123' });
+r = await b.call('POST', '/api/auth/login', { username: 'rahul', password: 'vinner123' });
 assert.equal(r.status, 403);
 assert.equal(r.body.code, 'pending_approval');
 ok('flag ON: non-Gmail pending client cannot sign in');
-assert.equal((await b.call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123' })).status, 200);
+assert.equal((await b.call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123' })).status, 200);
 ok('flag ON: existing (grandfathered) client still signs in');
-r = await b.call('POST', '/api/auth/login', { username: 'neha', password: 'hybrix123' });
+r = await b.call('POST', '/api/auth/login', { username: 'neha', password: 'vinner123' });
 assert.equal(r.status, 200);
 assert.equal(r.body.access.status, 'pending');
 const nt = r.body.token;
@@ -315,7 +315,7 @@ ok('flag ON: unverified Gmail client is restricted to /api/verify/* until verifi
 // Approved non-Gmail client signs in when the flag is on
 r = await b.call('POST', '/api/approvals/approve', { clientId: 'c-n' }, b.navin);
 assert.equal(r.status, 200);
-assert.equal((await b.call('POST', '/api/auth/login', { username: 'rahul', password: 'hybrix123' })).status, 200);
+assert.equal((await b.call('POST', '/api/auth/login', { username: 'rahul', password: 'vinner123' })).status, 200);
 ok('flag ON: approved non-Gmail client signs in');
 assert.equal((await b.call('GET', '/api/state', null, b.navin)).status, 200);
 ok('staff are never restricted');

@@ -119,8 +119,8 @@ export const ClientSessions = ({ clientId }: { clientId: string }) => {
             <ProfileChecklist clientId={clientId} />
             <AlertsPrompt />
             <Arrange
-                key={`hybrix-layout-mysessions-${clientId}`}
-                storageKey={`hybrix-layout-mysessions-${clientId}`}
+                key={`vinner-layout-mysessions-${clientId}`}
+                storageKey={`vinner-layout-mysessions-${clientId}`}
                 {...layoutP}
                 blocks={[
                     { id: 'messages', label: 'Messages from your coach', node: <ClientAnnouncements clientId={clientId} /> },

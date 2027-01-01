@@ -96,7 +96,7 @@ const TrainerSessions = () => {
                 ]}
             />
             <Arrange
-                storageKey="hybrix-layout-sessions"
+                storageKey="vinner-layout-sessions"
                 blocks={[
                     { id: 'today', label: 'Today at a glance', node: (
                         <>

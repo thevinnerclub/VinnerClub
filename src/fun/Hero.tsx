@@ -130,7 +130,7 @@ const MiniCountdown = ({ to, label }: { to: string; label: string }) => {
 // Reopening it by hand keeps it open until it is closed again.
 const FIRST_MS = 60000;
 const LATER_MS = 20000;
-const VISITS = 'hybrix-banner-visits';
+const VISITS = 'vinner-banner-visits';
 const readVisits = (): Record<string, number> => {
     try {
         const v = JSON.parse(window.localStorage.getItem(VISITS) || '{}');

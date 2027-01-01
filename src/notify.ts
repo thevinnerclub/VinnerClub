@@ -20,8 +20,8 @@ export interface Notif {
     done?: boolean;
 }
 
-const KEY = 'hybrix-notifs-v1';
-const DONE = 'hybrix-reminded-v1';
+const KEY = 'vinner-notifs-v1';
+const DONE = 'vinner-reminded-v1';
 const read = <T,>(k: string, d: T): T => {
     try {
         return (JSON.parse(window.localStorage.getItem(k) ?? 'null') as T) ?? d;

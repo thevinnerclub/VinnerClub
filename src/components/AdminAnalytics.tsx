@@ -741,7 +741,7 @@ export const AdminAnalytics = ({
                 </div>
             </div>
 
-            <Arrange storageKey="hybrix-analytics-layout" blocks={all} editing={arranging} onDone={() => setArranging(false)} />
+            <Arrange storageKey="vinner-analytics-layout" blocks={all} editing={arranging} onDone={() => setArranging(false)} />
         </div>
     );
 };

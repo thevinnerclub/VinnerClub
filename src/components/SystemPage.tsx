@@ -8,10 +8,10 @@ import { SecurityAlerts, securityCss } from './SecurityAlerts';
 import { Icon } from '../ui';
 import { BusyButton, LoadingBlock } from './Busy';
 
-declare const __HYBRIX_VERSION__: string;
-declare const __HYBRIX_BUILT__: string;
-const appVersion = typeof __HYBRIX_VERSION__ !== 'undefined' ? __HYBRIX_VERSION__ : 'dev';
-const builtAt = typeof __HYBRIX_BUILT__ !== 'undefined' ? __HYBRIX_BUILT__ : '';
+declare const __VINNER_VERSION__: string;
+declare const __VINNER_BUILT__: string;
+const appVersion = typeof __VINNER_VERSION__ !== 'undefined' ? __VINNER_VERSION__ : 'dev';
+const builtAt = typeof __VINNER_BUILT__ !== 'undefined' ? __VINNER_BUILT__ : '';
 
 interface MaintLocal {
     on: boolean;

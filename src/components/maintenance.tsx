@@ -49,12 +49,12 @@ export const MaintenanceGate = () => {
             }
         };
         document.addEventListener('visibilitychange', onVis);
-        window.addEventListener('hybrix-maintenance', on503);
+        window.addEventListener('vinner-maintenance', on503);
         return () => {
             on = false;
             window.clearInterval(t);
             document.removeEventListener('visibilitychange', onVis);
-            window.removeEventListener('hybrix-maintenance', on503);
+            window.removeEventListener('vinner-maintenance', on503);
         };
     }, [dataMode]);
     if (!m || (!m.active && !m.startsAt)) return null;
@@ -65,11 +65,11 @@ export const MaintenanceGate = () => {
                 className="maintbar admin"
                 onClick={() => {
                     try {
-                        window.localStorage.setItem('hybrix-settings-tab', 'system');
+                        window.localStorage.setItem('vinner-settings-tab', 'system');
                     } catch {
                         // fine
                     }
-                    window.dispatchEvent(new CustomEvent('hybrix-settings-tab', { detail: 'system' }));
+                    window.dispatchEvent(new CustomEvent('vinner-settings-tab', { detail: 'system' }));
                     setView('settings');
                 }}
             >

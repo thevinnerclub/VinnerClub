@@ -109,8 +109,8 @@ export const Analytics = () => {
                 )}
             </div>
             <Arrange
-                key={isTrainer ? 'hybrix-layout-clientview' : `hybrix-layout-progress-${clientId}`}
-                storageKey={isTrainer ? 'hybrix-layout-clientview' : `hybrix-layout-progress-${clientId}`}
+                key={isTrainer ? 'vinner-layout-clientview' : `vinner-layout-progress-${clientId}`}
+                storageKey={isTrainer ? 'vinner-layout-clientview' : `vinner-layout-progress-${clientId}`}
                 {...(isTrainer ? {} : layoutP)}
                 blocks={[
                     { id: 'kpis', label: 'Key figures', node: (

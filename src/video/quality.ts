@@ -45,7 +45,7 @@ export interface EffectiveQuality {
 }
 export const DEFAULT_POLICY: VideoPolicy = { mode: 'smart', budgetGB: 900, maxLevel: '720p', tileAware: true, hiddenLow: true };
 
-const LOCAL_KEY = 'hybrix-video-policy';
+const LOCAL_KEY = 'vinner-video-policy';
 /** Without the server (demo mode) the rules are kept in this browser. */
 export const localPolicy = (): VideoPolicy => {
     try {

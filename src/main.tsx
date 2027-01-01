@@ -1,3 +1,4 @@
+import './legacyStorage';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -9,8 +10,8 @@ installNativeHooks();
 // Keep the browser's "install app" offer so the app can show its own Add to home screen button
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
-    (window as unknown as { __hybrixInstall?: Event }).__hybrixInstall = e;
-    window.dispatchEvent(new Event('hybrix-installable'));
+    (window as unknown as { __vinnerInstall?: Event }).__vinnerInstall = e;
+    window.dispatchEvent(new Event('vinner-installable'));
 });
 
 // Lets phones install Vinner as an app, and receive call alerts (https or localhost only)

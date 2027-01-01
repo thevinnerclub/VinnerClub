@@ -23,7 +23,7 @@ const canShareFiles = () => {
 export const Promote = () => {
     const { state, update, notify } = useStore();
     const promo: PromoSettings = state.promo ?? {};
-    const [tab, setTab] = useSessionState<Tab>('hybrix-promote-tab', ['messages', 'posts', 'logos'], 'messages');
+    const [tab, setTab] = useSessionState<Tab>('vinner-promote-tab', ['messages', 'posts', 'logos'], 'messages');
     const base = (promo.siteUrl?.trim() || `${window.location.origin}${import.meta.env.BASE_URL || '/'}`).replace(/\/+$/, '');
     const link = `${base}/#plans`;
     const t = state.trainer;
@@ -102,7 +102,7 @@ const LogoKit = ({ ctx }: { ctx: BrandCtx }) => {
     const { notify, state, colors } = useStore();
     const [busy, setBusy] = useState('');
     const svgs = useMemo(() => Object.fromEntries(LOGOS.map((a) => [a.id, logoSvg(a.id, ctx)])), [ctx.coach, ctx.title, ctx.phone, ctx.email, ctx.location, ctx.site]); // eslint-disable-line react-hooks/exhaustive-deps
-    const name = (id: string, ext: string) => `hybrix-${id}.${ext}`;
+    const name = (id: string, ext: string) => `vinner-${id}.${ext}`;
     const letterhead = async () => {
         const { letterheadPdf } = await import('../pdf/docs.js');
         return new Blob([letterheadPdf({ trainer: state.trainer, site: ctx.site, accent: colors?.energy ?? '#FF6A1F' })], { type: 'application/pdf' });
@@ -123,15 +123,15 @@ const LogoKit = ({ ctx }: { ctx: BrandCtx }) => {
             const enc = new TextEncoder();
             for (const a of LOGOS) {
                 const png = await svgToPng(svgs[a.id], a.w, a.h);
-                files.push({ name: `hybrix-logo-kit/png/${name(a.id, 'png')}`, data: new Uint8Array(await png.arrayBuffer()) });
-                if (a.svgOk) files.push({ name: `hybrix-logo-kit/svg/${name(a.id, 'svg')}`, data: enc.encode(svgs[a.id]) });
+                files.push({ name: `vinner-logo-kit/png/${name(a.id, 'png')}`, data: new Uint8Array(await png.arrayBuffer()) });
+                if (a.svgOk) files.push({ name: `vinner-logo-kit/svg/${name(a.id, 'svg')}`, data: enc.encode(svgs[a.id]) });
             }
-            files.push({ name: 'hybrix-logo-kit/hybrix-letterhead.pdf', data: new Uint8Array(await (await letterhead()).arrayBuffer()) });
+            files.push({ name: 'vinner-logo-kit/vinner-letterhead.pdf', data: new Uint8Array(await (await letterhead()).arrayBuffer()) });
             files.push({
-                name: 'hybrix-logo-kit/README.txt',
+                name: 'vinner-logo-kit/README.txt',
                 data: enc.encode('Vinner logo kit\n\nPNG: use anywhere (WhatsApp, Instagram, documents).\nSVG: sharp at any size, for printers and designers.\nLetterhead PDF: print on A4.\n\nColours: navy #0B1122, orange #FF4A1C to amber #FFB224, white.\nKeep space around the logo, and don\'t stretch or recolour it.\n'),
             });
-            saveBlob(makeZip(files), 'hybrix-logo-kit.zip');
+            saveBlob(makeZip(files), 'vinner-logo-kit.zip');
             notify('Logo kit downloaded');
         });
     return (
@@ -172,7 +172,7 @@ const LogoKit = ({ ctx }: { ctx: BrandCtx }) => {
                                 </button>
                             )}
                             {a.pdf && (
-                                <BusyButton className="btn sm" disabled={!!busy} busy={busy === `${a.id}-pdf`} busyLabel="PDF" onClick={() => void run(`${a.id}-pdf`, async () => saveBlob(await letterhead(), 'hybrix-letterhead.pdf'))}>
+                                <BusyButton className="btn sm" disabled={!!busy} busy={busy === `${a.id}-pdf`} busyLabel="PDF" onClick={() => void run(`${a.id}-pdf`, async () => saveBlob(await letterhead(), 'vinner-letterhead.pdf'))}>
                                     PDF
                                 </BusyButton>
                             )}
@@ -215,7 +215,7 @@ const Posts = ({ ctx, promo, setPromo, link }: { ctx: BrandCtx; promo: PromoSett
     const svg = useMemo(() => posterSvg(fmt, f, ctx), [fmt, f, ctx.coach, ctx.phone, ctx.site, ctx.location]); // eslint-disable-line react-hooks/exhaustive-deps
     const W = 1080;
     const H = fmt === 'story' ? 1920 : 1080;
-    const file = `hybrix-${id}-${fmt}.png`;
+    const file = `vinner-${id}-${fmt}.png`;
     const caption = fill((MESSAGES.find((m) => m.poster === id && (m.channel === 'status' || m.channel === 'insta')) ?? MESSAGES.find((m) => m.poster === id))?.text ?? '{link}', fc);
     const [busy, setBusy] = useState(false);
     const set = (k: keyof PosterFields, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));

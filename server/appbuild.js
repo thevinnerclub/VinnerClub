@@ -4,18 +4,18 @@
 //
 // Settings (environment):
 //   GitHub (recommended, can also build iPhone apps on its free macOS runners):
-//     HYBRIX_GITHUB_REPO   owner/repo with .github/workflows/hybrix-apps.yml
-//     HYBRIX_GITHUB_TOKEN  fine-grained token for that repo: Actions read and write, Contents read
-//     HYBRIX_GITHUB_REF    branch (default main)
+//     VINNER_GITHUB_REPO   owner/repo with .github/workflows/vinner-apps.yml
+//     VINNER_GITHUB_TOKEN  fine-grained token for that repo: Actions read and write, Contents read
+//     VINNER_GITHUB_REF    branch (default main)
 //   GitLab:
-//     HYBRIX_GITLAB_PROJECT  project id or path (group/project), with .gitlab-ci.yml
-//     HYBRIX_GITLAB_TOKEN    token with the api scope
-//     HYBRIX_GITLAB_URL      default https://gitlab.com;  HYBRIX_GITLAB_REF  default main
+//     VINNER_GITLAB_PROJECT  project id or path (group/project), with .gitlab-ci.yml
+//     VINNER_GITLAB_TOKEN    token with the api scope
+//     VINNER_GITLAB_URL      default https://gitlab.com;  VINNER_GITLAB_REF  default main
 //
 // Data: hx_meta app_settings, app_builds (newest first, last 30).
 import zlib from 'node:zlib';
 
-const WORKFLOW = 'hybrix-apps.yml';
+const WORKFLOW = 'vinner-apps.yml';
 const PLATFORMS = ['android-apk', 'android-aab', 'ios'];
 const DONE = new Set(['success', 'failed', 'cancelled']);
 const KIND_EXT = { apk: '.apk', aab: '.aab', ipa: '.ipa', sim: '-simulator.zip' };
@@ -56,7 +56,7 @@ export const unzipPick = (buf, pick) => {
     return null;
 };
 
-/** "hybrix-android-apk-signed" -> { kind: 'apk', signing: 'signed' } */
+/** "vinner-android-apk-signed" -> { kind: 'apk', signing: 'signed' } */
 export const artifactKind = (name) => {
     const n = String(name).toLowerCase();
     const kind = n.includes('android-apk') ? 'apk' : n.includes('android-aab') ? 'aab' : n.includes('ios-ipa') ? 'ipa' : n.includes('ios-sim') ? 'sim' : null;
@@ -65,20 +65,20 @@ export const artifactKind = (name) => {
 };
 
 export function createAppBuilds({ store, env = {}, log = console, fetch: f = globalThis.fetch }) {
-    const gh = env.HYBRIX_GITHUB_REPO && env.HYBRIX_GITHUB_TOKEN ? { repo: String(env.HYBRIX_GITHUB_REPO).trim(), token: env.HYBRIX_GITHUB_TOKEN, ref: env.HYBRIX_GITHUB_REF || 'main' } : null;
+    const gh = env.VINNER_GITHUB_REPO && env.VINNER_GITHUB_TOKEN ? { repo: String(env.VINNER_GITHUB_REPO).trim(), token: env.VINNER_GITHUB_TOKEN, ref: env.VINNER_GITHUB_REF || 'main' } : null;
     const gl =
-        !gh && env.HYBRIX_GITLAB_PROJECT && env.HYBRIX_GITLAB_TOKEN
+        !gh && env.VINNER_GITLAB_PROJECT && env.VINNER_GITLAB_TOKEN
             ? {
-                  base: `${String(env.HYBRIX_GITLAB_URL || 'https://gitlab.com').replace(/\/+$/, '')}/api/v4`,
-                  web: String(env.HYBRIX_GITLAB_URL || 'https://gitlab.com').replace(/\/+$/, ''),
-                  project: encodeURIComponent(String(env.HYBRIX_GITLAB_PROJECT).trim()),
-                  path: String(env.HYBRIX_GITLAB_PROJECT).trim(),
-                  token: env.HYBRIX_GITLAB_TOKEN,
-                  ref: env.HYBRIX_GITLAB_REF || 'main',
+                  base: `${String(env.VINNER_GITLAB_URL || 'https://gitlab.com').replace(/\/+$/, '')}/api/v4`,
+                  web: String(env.VINNER_GITLAB_URL || 'https://gitlab.com').replace(/\/+$/, ''),
+                  project: encodeURIComponent(String(env.VINNER_GITLAB_PROJECT).trim()),
+                  path: String(env.VINNER_GITLAB_PROJECT).trim(),
+                  token: env.VINNER_GITLAB_TOKEN,
+                  ref: env.VINNER_GITLAB_REF || 'main',
               }
             : null;
     const provider = gh ? 'github' : gl ? 'gitlab' : null;
-    const missing = provider ? [] : ['HYBRIX_GITHUB_REPO', 'HYBRIX_GITHUB_TOKEN'];
+    const missing = provider ? [] : ['VINNER_GITHUB_REPO', 'VINNER_GITHUB_TOKEN'];
 
     const api = async (url, opts = {}) => {
         const headers = gh
@@ -119,8 +119,8 @@ export function createAppBuilds({ store, env = {}, log = console, fetch: f = glo
         }
     };
     const settings = async () => {
-        const s = { ...DEFAULT_APP, url: String(env.HYBRIX_PUBLIC_URL || '').replace(/\/+$/, ''), ...(await readJson('app_settings', {})) };
-        // Saved before Hybrix became Vinner (the apps were never published under the old id)
+        const s = { ...DEFAULT_APP, url: String(env.VINNER_PUBLIC_URL || '').replace(/\/+$/, ''), ...(await readJson('app_settings', {})) };
+        // Saved before Vinner became Vinner (the apps were never published under the old id)
         if (s.name === 'Hybrix') s.name = DEFAULT_APP.name;
         if (s.appId === 'fit.hybrix.app' && !s.published) s.appId = DEFAULT_APP.appId;
         return s;
@@ -189,7 +189,7 @@ export function createAppBuilds({ store, env = {}, log = console, fetch: f = glo
             if (gh) {
                 await api(GH(`/actions/workflows/${WORKFLOW}/dispatches`), { method: 'POST', body: { ref: gh.ref, inputs } });
             } else {
-                const vars = { HYBRIX_APP_BUILD_ID: id, HYBRIX_APP_URL: s.url, HYBRIX_APP_NAME: s.name, HYBRIX_APP_ID: s.appId, HYBRIX_APP_VERSION: s.version, HYBRIX_APP_BUILD: String(build), HYBRIX_APP_PLATFORMS: want.join(',') };
+                const vars = { VINNER_APP_BUILD_ID: id, VINNER_APP_URL: s.url, VINNER_APP_NAME: s.name, VINNER_APP_ID: s.appId, VINNER_APP_VERSION: s.version, VINNER_APP_BUILD: String(build), VINNER_APP_PLATFORMS: want.join(',') };
                 const p = await api(GL('/pipeline'), { method: 'POST', body: { ref: gl.ref, variables: Object.entries(vars).map(([key, value]) => ({ key, value })) } });
                 rec.runId = p.id;
                 rec.webUrl = p.web_url;

@@ -4,7 +4,7 @@ import type { AppTheme } from '../fun/appTheme';
 import { getCloudSession, getToken, request, type CloudSession } from './api';
 import { readCache, userKey } from './sync';
 
-const PUBLIC_KEY = 'hybrix-public';
+const PUBLIC_KEY = 'vinner-public';
 
 /** No client data at all: the coach's public profile for the About and sign-in pages. */
 export const guestState = (): AppState => {
@@ -39,7 +39,7 @@ export const freshState = (): AppState => {
 /** The data saved in this browser before the backend existed, if any. */
 export const browserState = (): AppState | null => {
     try {
-        const raw = window.localStorage.getItem('hybrix-state-v1');
+        const raw = window.localStorage.getItem('vinner-state-v1');
         const s = raw ? migrateState(JSON.parse(raw)) : null;
         return s ? tidySessions(s) : null;
     } catch {

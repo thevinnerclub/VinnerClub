@@ -1,5 +1,5 @@
 // Vercel serverless function: the whole Vinner API. vercel.json sends /api/* here as ?__path=*.
-// Needs DATABASE_URL (Neon) and HYBRIX_ADMIN_PASSWORD / HYBRIX_TOKEN_SECRET in the Vercel project settings.
+// Needs DATABASE_URL (Neon) and VINNER_ADMIN_PASSWORD / VINNER_TOKEN_SECRET in the Vercel project settings.
 import { backend } from '../server/backend.js';
 import { defaultPasswordsInUse, isProduction } from '../server/auth.js';
 

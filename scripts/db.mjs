@@ -1,7 +1,7 @@
 // Database helper.
 //   npm run db:setup    create the tables (also done automatically when the server starts)
 //   npm run db:check    connect and show what is stored
-//   npm run db:backup   save everything to backups/hybrix-<date>.json (same format as the app's import)
+//   npm run db:backup   save everything to backups/vinner-<date>.json (same format as the app's import)
 //   npm run db:access   mark existing clients without an `access` field as verified (idempotent)
 //   npm run db:reset-password -- <admin|tech>   remove a password changed in the app, so the env password works again
 // Reads DATABASE_URL from .env.local / .env. Without it, uses the local file data/hybrix-db.json.
@@ -23,7 +23,7 @@ try {
         if (who !== 'admin' && who !== 'tech') throw new Error('Usage: npm run db:reset-password -- <admin|tech>');
         await store.setMeta(`pw_${who}`, ''); // an empty value means no override: the env password applies again
         await store.audit('cli', 'password_override_removed', { role: who });
-        console.log(`The ${who} password saved in the app is removed. The ${who === 'admin' ? 'HYBRIX_ADMIN_PASSWORD' : 'HYBRIX_TECH_PASSWORD'} value works again.`);
+        console.log(`The ${who} password saved in the app is removed. The ${who === 'admin' ? 'VINNER_ADMIN_PASSWORD' : 'VINNER_TECH_PASSWORD'} value works again.`);
     }
     if (cmd === 'access') {
         // Existing clients keep working: stamp the ones without `access` as verified. Safe to run again.
@@ -61,7 +61,7 @@ try {
             } else state[r.kind]?.push(r.data);
         }
         fs.mkdirSync('backups', { recursive: true });
-        const file = path.join('backups', `hybrix-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`);
+        const file = path.join('backups', `vinner-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`);
         fs.writeFileSync(file, JSON.stringify({ exportedAt: new Date().toISOString(), state }, null, 1));
         console.log(`Backup saved to ${file}`);
     }

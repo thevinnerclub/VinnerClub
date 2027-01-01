@@ -102,18 +102,18 @@ self.addEventListener('push', (e) => {
             const open = wins.find((w) => w.visibilityState === 'visible');
             // Vinner is on screen: it rings by itself. (iPhone must always show the alert, or it stops sending them.)
             if (d.type === 'call' && open && !IOS) {
-                open.postMessage({ hybrix: 'call' });
+                open.postMessage({ vinner: 'call' });
                 return;
             }
             // A session reminder while Vinner is on screen: the app shows its own card
             if (d.type === 'reminder' && open && !IOS) {
-                open.postMessage({ hybrix: 'reminder', key: d.key || '' });
+                open.postMessage({ vinner: 'reminder', key: d.key || '' });
                 return;
             }
             const call = d.type === 'call';
             await self.registration.showNotification(d.title || 'Vinner', {
                 body: d.body || '',
-                tag: d.tag || 'hybrix-call',
+                tag: d.tag || 'vinner-call',
                 renotify: true,
                 requireInteraction: call || d.type === 'security',
                 silent: false,
@@ -132,15 +132,15 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
     e.notification.close();
     if (e.action === 'later') return;
-    const call = !!(e.notification.data && e.notification.data.call) || e.notification.tag === 'hybrix-call';
+    const call = !!(e.notification.data && e.notification.data.call) || e.notification.tag === 'vinner-call';
     const url = (e.notification.data && e.notification.data.url) || (call ? '/?answer=1' : '/');
     e.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
             const rem = e.notification.data && e.notification.data.reminder;
             for (const c of list) {
                 if ('focus' in c) {
-                    if (call) c.postMessage({ hybrix: 'answer' });
-                    if (rem) c.postMessage({ hybrix: 'reminder-open', key: rem });
+                    if (call) c.postMessage({ vinner: 'answer' });
+                    if (rem) c.postMessage({ vinner: 'reminder-open', key: rem });
                     return c.focus();
                 }
             }

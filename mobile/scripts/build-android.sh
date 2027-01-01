@@ -6,12 +6,12 @@
 #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (defaults to the keystore password)
 # Without them you get a debug-signed APK: fine for testing, but each new build has to be installed fresh.
 #
-# HYBRIX_APP_PLATFORMS: android-apk and/or android-aab (comma separated). Default android-apk.
+# VINNER_APP_PLATFORMS: android-apk and/or android-aab (comma separated). Default android-apk.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-V="${HYBRIX_APP_VERSION:-1.0.0}"
-B="${HYBRIX_APP_BUILD:-1}"
-P="${HYBRIX_APP_PLATFORMS:-android-apk}"
+V="${VINNER_APP_VERSION:-1.0.0}"
+B="${VINNER_APP_BUILD:-1}"
+P="${VINNER_APP_PLATFORMS:-android-apk}"
 OUT="$PWD/out"
 mkdir -p "$OUT"
 want_apk=0; want_aab=0
@@ -34,8 +34,8 @@ if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
   [[ $want_apk == 1 ]] && TASKS+=(assembleRelease)
   [[ $want_aab == 1 ]] && TASKS+=(bundleRelease)
   ./gradlew --no-daemon "${SIGN[@]}" "${TASKS[@]}"
-  [[ $want_apk == 1 ]] && cp app/build/outputs/apk/release/app-release.apk "$OUT/hybrix-$V-$B.apk"
-  [[ $want_aab == 1 ]] && cp app/build/outputs/bundle/release/app-release.aab "$OUT/hybrix-$V-$B.aab"
+  [[ $want_apk == 1 ]] && cp app/build/outputs/apk/release/app-release.apk "$OUT/vinner-$V-$B.apk"
+  [[ $want_aab == 1 ]] && cp app/build/outputs/bundle/release/app-release.aab "$OUT/vinner-$V-$B.aab"
   MODE=signed
   rm -f "$KS"
 else
@@ -44,12 +44,12 @@ else
   [[ $want_apk == 1 ]] && TASKS+=(assembleDebug)
   [[ $want_aab == 1 ]] && TASKS+=(bundleRelease)
   ./gradlew --no-daemon "${TASKS[@]}"
-  [[ $want_apk == 1 ]] && cp app/build/outputs/apk/debug/app-debug.apk "$OUT/hybrix-$V-$B-debug.apk"
+  [[ $want_apk == 1 ]] && cp app/build/outputs/apk/debug/app-debug.apk "$OUT/vinner-$V-$B-debug.apk"
   # An unsigned bundle can't go on Google Play; it's kept only so the build doesn't fail
-  [[ $want_aab == 1 ]] && cp app/build/outputs/bundle/release/app-release.aab "$OUT/hybrix-$V-$B-unsigned.aab"
+  [[ $want_aab == 1 ]] && cp app/build/outputs/bundle/release/app-release.aab "$OUT/vinner-$V-$B-unsigned.aab"
   MODE=debug
 fi
 ls -la "$OUT"
 # Tell GitHub Actions how it was signed (used in the download name)
-[[ -n "${GITHUB_ENV:-}" ]] && echo "HYBRIX_SIGNING=$MODE" >> "$GITHUB_ENV"
+[[ -n "${GITHUB_ENV:-}" ]] && echo "VINNER_SIGNING=$MODE" >> "$GITHUB_ENV"
 echo "✔ Android build done ($MODE)"

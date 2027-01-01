@@ -62,7 +62,7 @@ export const Clients = () => {
     const [filter, setFilter] = useState('all');
     const [mode, setModeRaw] = useState<'list' | 'map'>(() => {
         try {
-            return window.localStorage.getItem('hybrix-clients-view') === 'map' ? 'map' : 'list';
+            return window.localStorage.getItem('vinner-clients-view') === 'map' ? 'map' : 'list';
         } catch {
             return 'list';
         }
@@ -70,7 +70,7 @@ export const Clients = () => {
     const setMode = (m: 'list' | 'map') => {
         setModeRaw(m);
         try {
-            window.localStorage.setItem('hybrix-clients-view', m);
+            window.localStorage.setItem('vinner-clients-view', m);
         } catch {
             // fine
         }

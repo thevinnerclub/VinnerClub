@@ -175,7 +175,7 @@ Live strength and conditioning coaching, from your living room. I watch every re
 👉 Plans: link in bio
 📍 {city} and online
 
-#onlinecoaching #strengthtraining #homeworkout #fitnesscoach #hybridtraining #fatloss #{cityTag}fitness #hybrix`,
+#onlinecoaching #strengthtraining #homeworkout #fitnesscoach #hybridtraining #fatloss #{cityTag}fitness #vinner`,
     },
     {
         id: 'i-result',
@@ -188,7 +188,7 @@ No magic. Just a plan, a coach, and consistency.
 
 Ready to start yours? DM "START" or tap the link in bio.
 
-#transformation #clientresults #onlinecoach #strengthtraining #{cityTag}fitness #hybrix`,
+#transformation #clientresults #onlinecoach #strengthtraining #{cityTag}fitness #vinner`,
     },
     {
         id: 'n-newyear',

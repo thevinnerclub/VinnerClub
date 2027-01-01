@@ -51,8 +51,8 @@ interface InstallEvent extends Event {
     prompt: () => Promise<void>;
     userChoice?: Promise<{ outcome: string }>;
 }
-const DISMISS_KEY = 'hybrix-install-dismissed';
-const installEvent = () => (window as unknown as { __hybrixInstall?: InstallEvent }).__hybrixInstall ?? null;
+const DISMISS_KEY = 'vinner-install-dismissed';
+const installEvent = () => (window as unknown as { __vinnerInstall?: InstallEvent }).__vinnerInstall ?? null;
 
 /** On phones: offer to add Vinner to the home screen, where it opens full screen like an app. */
 export const InstallPrompt = () => {
@@ -66,8 +66,8 @@ export const InstallPrompt = () => {
     });
     useEffect(() => {
         const f = () => setEvt(installEvent());
-        window.addEventListener('hybrix-installable', f);
-        return () => window.removeEventListener('hybrix-installable', f);
+        window.addEventListener('vinner-installable', f);
+        return () => window.removeEventListener('vinner-installable', f);
     }, []);
 
     const mq = (q: string) => {

@@ -45,8 +45,8 @@ to `wss://<that-host>/signal` at build time. `render.yaml` still describes that 
 
 **TURN:** no TURN relay is configured until you add one. With STUN only, calls between strict networks (some
 office Wi-Fi, mobile data behind CGNAT) can fail to connect. Add Cloudflare TURN
-(`HYBRIX_CLOUDFLARE_TURN_KEY_ID` as a normal variable, `HYBRIX_CLOUDFLARE_TURN_KEY_SECRET` as a sensitive one) or
-Metered (`HYBRIX_METERED_APP` normal, `HYBRIX_METERED_API_KEY` sensitive) in the Vercel project; `server/turn.js`
+(`VINNER_CLOUDFLARE_TURN_KEY_ID` as a normal variable, `VINNER_CLOUDFLARE_TURN_KEY_SECRET` as a sensitive one) or
+Metered (`VINNER_METERED_APP` normal, `VINNER_METERED_API_KEY` sensitive) in the Vercel project; `server/turn.js`
 already supports both (see section 3).
 
 Note that Vercel's free **Hobby** plan is for personal, non-commercial use,
@@ -100,8 +100,8 @@ The first **1,000 GB a month is free**, then $0.05 per GB.
 3. Copy the **Key ID** and the **secret**. The secret is shown only once.
 4. Add to `.env.local` (and later to your host's settings):
    ```
-   HYBRIX_CLOUDFLARE_TURN_KEY_ID=2b9c5ee75e3a45f0...
-   HYBRIX_CLOUDFLARE_TURN_KEY_SECRET=k1...
+   VINNER_CLOUDFLARE_TURN_KEY_ID=2b9c5ee75e3a45f0...
+   VINNER_CLOUDFLARE_TURN_KEY_SECRET=k1...
    ```
 
 ### Option B: Metered Open Relay
@@ -112,8 +112,8 @@ The first **1,000 GB a month is free**, then $0.05 per GB.
 2. Note your app name (the part before `.metered.live`) and create or copy a **TURN API key**.
 3. Add:
    ```
-   HYBRIX_METERED_APP=vinner
-   HYBRIX_METERED_API_KEY=...
+   VINNER_METERED_APP=vinner
+   VINNER_METERED_API_KEY=...
    ```
 
 If both are set, Vinner uses Cloudflare. The server asks for new logins every hour (Cloudflare) or every 10 minutes
@@ -137,11 +137,11 @@ connection**. It should say the TURN server is answering. Test once with the pho
    | Setting | Value |
    |---|---|
    | `DATABASE_URL` | Neon connection string |
-   | `HYBRIX_ADMIN_PASSWORD` | A strong new password for Navin |
-   | `HYBRIX_TECH_PASSWORD` | A strong password for Amit (technical admin) |
-   | `HYBRIX_CLOUDFLARE_TURN_KEY_ID` / `_SECRET` | From step 3 (or the Metered pair) |
+   | `VINNER_ADMIN_PASSWORD` | A strong new password for Navin |
+   | `VINNER_TECH_PASSWORD` | A strong password for Amit (technical admin) |
+   | `VINNER_CLOUDFLARE_TURN_KEY_ID` / `_SECRET` | From step 3 (or the Metered pair) |
 
-   `HYBRIX_TOKEN_SECRET` is generated for you. `VITE_DATA_MODE=cloud` is already set.
+   `VINNER_TOKEN_SECRET` is generated for you. `VITE_DATA_MODE=cloud` is already set.
 4. Render builds (`npm install && npm run build`) and starts (`npm start`). After a few minutes the app is at
    `https://vinner.onrender.com` (or similar).
 5. Optional: **Settings → Custom Domains** to use your own address, for example `vinner.club`.
@@ -167,10 +167,10 @@ Vercel runs the app and API (`api/index.js`). The call server needs a second, sm
    | Setting | Value |
    |---|---|
    | `DATABASE_URL` | Neon connection string |
-   | `HYBRIX_ADMIN_PASSWORD` | Strong password |
-   | `HYBRIX_TECH_PASSWORD` | Strong password for Amit |
-   | `HYBRIX_TOKEN_SECRET` | Long random text (`openssl rand -hex 32`) |
-   | `HYBRIX_CLOUDFLARE_TURN_KEY_ID` / `_SECRET` | TURN keys |
+   | `VINNER_ADMIN_PASSWORD` | Strong password |
+   | `VINNER_TECH_PASSWORD` | Strong password for Amit |
+   | `VINNER_TOKEN_SECRET` | Long random text (`openssl rand -hex 32`) |
+   | `VINNER_CLOUDFLARE_TURN_KEY_ID` / `_SECRET` | TURN keys |
    | `VITE_DATA_MODE` | `cloud` |
    | `VITE_SIGNAL_URL` | `wss://vinner-calls.onrender.com/signal` |
 4. **Deploy**. Vercel builds with `npm run build`.
@@ -193,14 +193,14 @@ Three roles, highest first:
 | 2 | `amit` | Technical admin | Analytics, Clients and every technical tab, always (starts on Analytics; no coaching pages) |
 | 3 | each client | Client | Only their own data |
 
-Amit's password: `HYBRIX_TECH_PASSWORD` on the server (`VITE_TECH_PASSWORD` in demo mode). Default `Amit@2026`, change it.
+Amit's password: `VINNER_TECH_PASSWORD` on the server (`VITE_TECH_PASSWORD` in demo mode). Default `Amit@2026`, change it.
 **Changing passwords.** Everyone can change their own password in the app (clients in My profile, Navin and Amit in
 Settings > Team). A password changed in the app is saved as a salted hash in the database (`hx_meta` keys `pw_admin`
 and `pw_tech`) and wins over the environment value; the environment value stays as the starting and recovery password.
 Changing it signs out every other device. Other server instances notice the change within about 20 seconds. If a
 password is lost, run `npm run db:reset-password -- admin` (or `tech`) to remove the saved one and use the environment
 password again. Forgot-password codes are sent by email (needs SMTP; not tested live until `SMTP_PASS` is set). Navin's
-code goes to the coach email in Settings, Amit's to `HYBRIX_TECH_EMAIL`. Amit can also reset a client or Navin by hand.
+code goes to the coach email in Settings, Amit's to `VINNER_TECH_EMAIL`. Amit can also reset a client or Navin by hand.
 
 Each admin has fixed powers; neither can change the other's access. On Settings > Team each edits only their own title.
 
@@ -262,7 +262,7 @@ uses about 5 times as much.
   answers those checks, sign-in checks, the coach details and the health check without asking the database.
   Neon sleeps after 5 idle minutes even with the app open on every phone, and wakes in under a second on the next save.
 * **Safety net:** the server double-checks the database every 30 minutes (every 20 s on Vercel, where several
-  copies run at once). Change it with `HYBRIX_QUIET_CHECK_SECONDS`.
+  copies run at once). Change it with `VINNER_QUIET_CHECK_SECONDS`.
 * The System page's **Database** card shows "Kept quiet": the share of checks answered without the database.
 
 Rough numbers for 6 clients plus Navin with the app open 2 hours a day each:
@@ -288,14 +288,14 @@ Settings > Metrics shows sign-ins, active people (today, week, month), clients a
 - Any **other** address cannot get a code. It waits in **Clients > Email approvals**, where Navin or Amit presses Approve (this creates the login if the client has none and emails the username and a temporary password), Reject (blocks sign-in at once, also for a client who is already signed in) or Reopen.
 - Existing clients are treated as verified. Run 
 npm run db:access once to stamp them (safe to repeat).
-- **HYBRIX_REQUIRE_VERIFIED** (default off): when `1` or `true`, pending clients are held back (non-Gmail cannot sign in until approved; unverified Gmail clients see only the code screen). Keep it off until SMTP_PASS works, because codes and credential emails need email sending. Do not set it in Vercel before that.
+- **VINNER_REQUIRE_VERIFIED** (default off): when `1` or `true`, pending clients are held back (non-Gmail cannot sign in until approved; unverified Gmail clients see only the code screen). Keep it off until SMTP_PASS works, because codes and credential emails need email sending. Do not set it in Vercel before that.
 - Codes, reset codes and approval emails are untested live until SMTP_PASS is added (as a Sensitive variable).
 
 ## 8. Checklist before real clients
 
 - [ ] `DATABASE_URL` set, and `npm run db:check` passes
-- [ ] `HYBRIX_ADMIN_PASSWORD` changed from the default
-- [ ] `HYBRIX_TOKEN_SECRET` set
+- [ ] `VINNER_ADMIN_PASSWORD` changed from the default
+- [ ] `VINNER_TOKEN_SECRET` set
 - [ ] `VITE_DATA_MODE=cloud`
 - [ ] TURN keys set, and the System page shows the provider
 - [ ] Demo client logins replaced with real ones (Clients → client → Sign-in)
@@ -320,10 +320,10 @@ Booked sessions go on Navin's Google Calendar with the client invited. One-time 
    - `http://localhost:5173/api/google/callback` for local testing (add `https://localhost:5173/...` if you use HTTPS=1)
 5. Put the client id and secret in the server settings (Render: Environment; locally: `.env`):
    ```
-   HYBRIX_GOOGLE_CLIENT_ID=....apps.googleusercontent.com
-   HYBRIX_GOOGLE_CLIENT_SECRET=...
-   HYBRIX_PUBLIC_URL=https://<your app address>     # the address clients open; used in the event links
-   HYBRIX_TIMEZONE=Asia/Kolkata                     # optional
+   VINNER_GOOGLE_CLIENT_ID=....apps.googleusercontent.com
+   VINNER_GOOGLE_CLIENT_SECRET=...
+   VINNER_PUBLIC_URL=https://<your app address>     # the address clients open; used in the event links
+   VINNER_TIMEZONE=Asia/Kolkata                     # optional
    ```
 6. Restart, sign in as Navin, **Settings > General > Google Calendar > Connect Google Calendar**.
 
@@ -336,10 +336,10 @@ On the server, for Settings → Phone apps:
 
 | Setting | |
 |---|---|
-| `HYBRIX_GITHUB_REPO` | `owner/repo` of this project on GitHub |
-| `HYBRIX_GITHUB_TOKEN` | fine-grained token, this repo only: Actions read and write, Contents read |
-| `HYBRIX_GITHUB_REF` | branch, default `main` |
-| or `HYBRIX_GITLAB_PROJECT`, `HYBRIX_GITLAB_TOKEN` (api), `HYBRIX_GITLAB_URL`, `HYBRIX_GITLAB_REF` | GitLab instead |
+| `VINNER_GITHUB_REPO` | `owner/repo` of this project on GitHub |
+| `VINNER_GITHUB_TOKEN` | fine-grained token, this repo only: Actions read and write, Contents read |
+| `VINNER_GITHUB_REF` | branch, default `main` |
+| or `VINNER_GITLAB_PROJECT`, `VINNER_GITLAB_TOKEN` (api), `VINNER_GITLAB_URL`, `VINNER_GITLAB_REF` | GitLab instead |
 
 Signing secrets go in the GitHub repository (or GitLab CI/CD variables), not on the Vinner server: see `mobile/README.md`.
 On Vercel, app downloads larger than about 4 MB can't pass through the function; host on Render for the download links.

@@ -4,11 +4,11 @@
 //   node scripts/prepare.mjs android|ios
 //
 // Settings come from the environment (the Vinner "Apps" tab passes them to the build):
-//   HYBRIX_APP_URL      the Vinner web address the app opens (https), required
-//   HYBRIX_APP_NAME     shown under the icon            (default Vinner)
-//   HYBRIX_APP_ID       e.g. club.vinner.app; never change it after publishing
-//   HYBRIX_APP_VERSION  e.g. 1.0.0
-//   HYBRIX_APP_BUILD    a whole number, higher for every build (Android needs it for updates)
+//   VINNER_APP_URL      the Vinner web address the app opens (https), required
+//   VINNER_APP_NAME     shown under the icon            (default Vinner)
+//   VINNER_APP_ID       e.g. club.vinner.app; never change it after publishing
+//   VINNER_APP_VERSION  e.g. 1.0.0
+//   VINNER_APP_BUILD    a whole number, higher for every build (Android needs it for updates)
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,19 +21,19 @@ if (platform !== 'android' && platform !== 'ios') {
     process.exit(1);
 }
 const env = process.env;
-const url = String(env.HYBRIX_APP_URL || '').trim().replace(/\/+$/, '');
-const name = String(env.HYBRIX_APP_NAME || 'Vinner').trim().slice(0, 30);
-const appId = String(env.HYBRIX_APP_ID || 'club.vinner.app').trim();
-const version = String(env.HYBRIX_APP_VERSION || '1.0.0').trim();
-const build = Math.max(1, parseInt(env.HYBRIX_APP_BUILD || '1', 10) || 1);
+const url = String(env.VINNER_APP_URL || '').trim().replace(/\/+$/, '');
+const name = String(env.VINNER_APP_NAME || 'Vinner').trim().slice(0, 30);
+const appId = String(env.VINNER_APP_ID || 'club.vinner.app').trim();
+const version = String(env.VINNER_APP_VERSION || '1.0.0').trim();
+const build = Math.max(1, parseInt(env.VINNER_APP_BUILD || '1', 10) || 1);
 
 const fail = (m) => {
     console.error(`\n✖ ${m}\n`);
     process.exit(1);
 };
-if (!/^https:\/\/[^\s/]+/.test(url)) fail(`HYBRIX_APP_URL must be the https address of your Vinner site (got "${url || 'nothing'}"). Phones block camera and microphone on plain http.`);
-if (!/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*){1,}$/.test(appId)) fail(`HYBRIX_APP_ID "${appId}" should look like club.vinner.app (letters, dots, no spaces).`);
-if (!/^\d+(\.\d+){0,3}$/.test(version)) fail(`HYBRIX_APP_VERSION "${version}" should look like 1.0.0`);
+if (!/^https:\/\/[^\s/]+/.test(url)) fail(`VINNER_APP_URL must be the https address of your Vinner site (got "${url || 'nothing'}"). Phones block camera and microphone on plain http.`);
+if (!/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*){1,}$/.test(appId)) fail(`VINNER_APP_ID "${appId}" should look like club.vinner.app (letters, dots, no spaces).`);
+if (!/^\d+(\.\d+){0,3}$/.test(version)) fail(`VINNER_APP_VERSION "${version}" should look like 1.0.0`);
 
 const host = new URL(url).host;
 const run = (cmd, opts = {}) => {

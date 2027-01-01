@@ -45,8 +45,8 @@ const FILTERS: Array<[string, string]> = [
 ];
 
 // ---- per-client list on this device
-const LKEY = (id: string) => `hybrix-cnotifs-${id}`;
-const SKEY = (id: string) => `hybrix-csnap-${id}`;
+const LKEY = (id: string) => `vinner-cnotifs-${id}`;
+const SKEY = (id: string) => `vinner-csnap-${id}`;
 const read = <T,>(k: string, d: T): T => {
     try {
         return (JSON.parse(window.localStorage.getItem(k) ?? 'null') as T) ?? d;

@@ -26,7 +26,7 @@ export const freshFrom = (s: AppState, keepTemplates: boolean): AppState => ({
     guestLinks: s.guestLinks ? { ...s.guestLinks, links: {}, rooms: [] } : s.guestLinks,
 });
 
-const OPEN_NEW = 'hybrix-open-new-client';
+const OPEN_NEW = 'vinner-open-new-client';
 /** The Clients page opens "Add client" once after starting fresh. */
 export const takeOpenNewClient = () => {
     try {

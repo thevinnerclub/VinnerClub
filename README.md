@@ -25,17 +25,17 @@ or the demo data). From then on every device that opens the app sees the same da
 **With Neon** (later):
 1. In the Neon console create a project (region close to your clients, e.g. Singapore `ap-southeast-1`) and a database `vinner`.
 2. Click **Connect**, pick the **pooled** connection, and copy the string.
-3. In `.env.local` set `DATABASE_URL=` that string, and set a new `HYBRIX_ADMIN_PASSWORD`.
+3. In `.env.local` set `DATABASE_URL=` that string, and set a new `VINNER_ADMIN_PASSWORD`.
 4. `npm install` (adds the `pg` driver), then `npm run db:setup` to create the tables and check the connection.
 5. `npm run dev`, sign in as the admin and choose what to start with. The menu shows "Synced to Neon".
 
-Scripts: `npm run db:check` (what's stored), `npm run db:backup` (saves `backups/hybrix-<date>.json`),
+Scripts: `npm run db:check` (what's stored), `npm run db:backup` (saves `backups/vinner-<date>.json`),
 `npm run test:api` (sign-in, access rules and sync checks).
 
 How it works:
 - **Tables:** `hx_records` (one row per client, session, invoice, workout, weigh-in, template, exercise and setting, stored
   as JSONB with a revision number), `hx_meta` (token secret) and `hx_audit` (sign-ins, imports).
-- **Sign-in on the server:** the admin from `HYBRIX_ADMIN_*`, clients by username, email or mobile with the password Navin
+- **Sign-in on the server:** the admin from `VINNER_ADMIN_*`, clients by username, email or mobile with the password Navin
   sets (salted hash, never sent back to the browser). Tokens last 30 days and renew when the app opens. Changing a
   password signs that client out everywhere. Eight wrong tries locks that login for 10 minutes.
 - **Access rules on the server:** a client only receives their own profile, sessions, invoices, workouts and weigh-ins, the
@@ -60,7 +60,7 @@ It rings even when Vinner is closed or the phone is locked. Tapping it opens Vin
 - Works in Chrome, Edge, Firefox and Samsung Internet on Android, laptops (while the browser is running) and Safari on Mac.
   On iPhone and iPad (iOS 16.4+) only after Add to Home Screen.
 - It is one alert with the phone's notification sound and vibration, not continuous ringing like a phone call.
-- Keys: `HYBRIX_VAPID_*` in `.env.example`, or created once and kept in the database.
+- Keys: `VINNER_VAPID_*` in `.env.example`, or created once and kept in the database.
 
 ## Speed
 - The first screen downloads only what it needs: the other pages, the charts library and the PDF generator load when first
@@ -112,21 +112,21 @@ maintenance mode, and whether the free plans are enough).
 
 Vercel hosts static front ends and serverless functions, which can't keep WebSockets open. So:
 1. **Everything together (simplest):** deploy this repo to Render, Railway or Fly.io as a Node service:
-   build `npm install && npm run build`, start `npm start`. Set `DATABASE_URL`, `HYBRIX_ADMIN_PASSWORD`, `HYBRIX_TOKEN_SECRET`
+   build `npm install && npm run build`, start `npm start`. Set `DATABASE_URL`, `VINNER_ADMIN_PASSWORD`, `VINNER_TOKEN_SECRET`
    and `VITE_DATA_MODE=cloud`. The app, API and signaling all run on one https domain.
 2. **Front end and API on Vercel:** the API also runs as a Vercel function (`api/index.js`, routed in `vercel.json`).
-   Add `DATABASE_URL`, `HYBRIX_ADMIN_PASSWORD`, `HYBRIX_TOKEN_SECRET` and `VITE_DATA_MODE=cloud` in Vercel's environment
+   Add `DATABASE_URL`, `VINNER_ADMIN_PASSWORD`, `VINNER_TOKEN_SECRET` and `VITE_DATA_MODE=cloud` in Vercel's environment
    variables (or use Vercel's Neon integration, which sets `DATABASE_URL`). Run signaling as a Node service elsewhere and set
    `VITE_SIGNAL_URL=wss://your-signal-host/signal`.
 
 Before production:
-- **TURN server (call relay):** Cloudflare (1,000 GB a month free): set `HYBRIX_CLOUDFLARE_TURN_KEY_ID` and `HYBRIX_CLOUDFLARE_TURN_KEY_SECRET`.
-  Or Metered (20 GB free): set `HYBRIX_METERED_APP` and `HYBRIX_METERED_API_KEY`.
-  Or run your own coturn with `deploy/coturn/SETUP.md` and set `HYBRIX_TURN_URLS` and `HYBRIX_TURN_SECRET`.
+- **TURN server (call relay):** Cloudflare (1,000 GB a month free): set `VINNER_CLOUDFLARE_TURN_KEY_ID` and `VINNER_CLOUDFLARE_TURN_KEY_SECRET`.
+  Or Metered (20 GB free): set `VINNER_METERED_APP` and `VINNER_METERED_API_KEY`.
+  Or run your own coturn with `deploy/coturn/SETUP.md` and set `VINNER_TURN_URLS` and `VINNER_TURN_SECRET`.
   The API hands each signed-in person a password that expires after 6 hours. Check it in Settings → Video calls.
 - **Room security:** sign-in now happens on the server, but anyone who can reach the signaling server can still join any
   room name. Next: `signaling.js` checks the API token on join, so a client can join only their own `trainerId:clientId` room.
-- **Change the admin password** (`HYBRIX_ADMIN_PASSWORD`) and replace the demo client logins.
+- **Change the admin password** (`VINNER_ADMIN_PASSWORD`) and replace the demo client logins.
 
 ## Features
 - **Live sessions:** camera strip, live group classes and 1-on-1 tiles, today's schedule, 1-on-1 or group class booking. Sessions are not recorded.
@@ -308,7 +308,7 @@ Before production:
   Clients page (Create login): a username plus a password he types or generates, then "Copy login details" to send it on.
   Clients can also sign in with their email or mobile number. A sign-in lasts 30 days on that device and restarts every time
   the app opens. Changing a password or removing a login signs that client out. Demo clients: username = first name
-  (priya, arjun, neha, vikram, sara, kabir), password `hybrix123`. Five wrong tries locks sign-in for 30 seconds.
+  (priya, arjun, neha, vikram, sara, kabir), password `vinner123`. Five wrong tries locks sign-in for 30 seconds.
   Limits until there's a backend: the admin password is built into the app's JavaScript, and client logins live in the browser
   where Navin created them, so a client can only sign in on that same browser.
 - **Viewing as (testing only):** switches between admin and clients until real sign-in exists.
@@ -322,7 +322,7 @@ Data is demo data in the browser's `localStorage`. Tabs in the same browser stay
 ### Light on the database
 The app checks for changes every 15 s while in use (5 s for a minute after a change, 60 s when idle, none in the
 background). The server answers "nothing new" from memory (`server/quiet.js`), so Neon can sleep between saves.
-`HYBRIX_QUIET_CHECK_SECONDS` sets how often it double-checks the database (default 30 min, 20 s on Vercel).
+`VINNER_QUIET_CHECK_SECONDS` sets how often it double-checks the database (default 30 min, 20 s on Vercel).
 
 ### Activity log and insights (Settings > System)
 Below the system cards: **Insights · last 7 days** (sign-ins by Navin, Amit and clients; active clients; failed
@@ -382,7 +382,7 @@ Calendar > **Working hours**: per weekday blocks (e.g. 6–10 am and 5–9 pm, w
 rest of each day and marks days off; Month hatches days off; the hours card shows "% of your open hours". Booking,
 approving a request and dragging warn when outside the hours (still allowed). Clients asking for a session see Navin's
 hours and up to 6 free times to tap; with "Only inside my hours" the server rejects other times (checked in
-`HYBRIX_TIMEZONE`). Clients never see the time-off notes. Code: `src/workHours.ts`, `src/components/WorkHours.tsx`.
+`VINNER_TIMEZONE`). Clients never see the time-off notes. Code: `src/workHours.ts`, `src/components/WorkHours.tsx`.
 
 ### Calendar (Navin)
 New **Calendar** page (side menu under Live sessions, and in the phone tab bar instead of Exercises; Exercises is
@@ -419,8 +419,8 @@ Enter moves, Esc cancels, then Undo. Classes move together. Phones use Move. Cod
 - **Clients choose:** My profile > **Google Calendar** > "Add my sessions to my calendar" (on by default). Turning it
   off removes them from their upcoming events (Navin's copy stays); turning it on invites them again. Logged in the
   activity log. Same setting as "Google Calendar events" in the client's details (`emailPrefs.calendar`).
-- Server: `server/gcal.js`, `/api/google/*`. Needs `HYBRIX_GOOGLE_CLIENT_ID`, `HYBRIX_GOOGLE_CLIENT_SECRET`,
-  `HYBRIX_PUBLIC_URL` (see DEPLOY.md). The refresh token is stored encrypted in the database.
+- Server: `server/gcal.js`, `/api/google/*`. Needs `VINNER_GOOGLE_CLIENT_ID`, `VINNER_GOOGLE_CLIENT_SECRET`,
+  `VINNER_PUBLIC_URL` (see DEPLOY.md). The refresh token is stored encrypted in the database.
 
 ### Security alerts (technical admin only, Settings > System)
 Sent to Amit's phone and laptop (Web Push) and written to the activity log (filter: Security). Turn on per device
@@ -437,7 +437,7 @@ Clients page: **List** groups linked clients (couples, family, friends) under on
 with a location as a pin (`src/components/GeoMap.tsx`, OpenStreetMap tiles, no extra packages), linked clients joined
 by a dashed line, close pins grouped into a count bubble, **Areas** (clients within 30 km) and a details card with
 Call, WhatsApp and Directions. Set a location in the client form: **Find from address** (OpenStreetMap Nominatim via
-`GET /api/geocode`, one search a second, cached; `HYBRIX_GEO_CONTACT` sets the contact sent with searches) or tap the
+`GET /api/geocode`, one search a second, cached; `VINNER_GEO_CONTACT` sets the contact sent with searches) or tap the
 map. Saved as `client.geo`. Only admins see other clients' locations.
 
 ### Roles, Settings tabs and performance
@@ -527,7 +527,7 @@ Clients' My sessions banner is a slim bar on phones (no animation, no exercise c
 ## Phone apps (technical admin)
 
 Settings → **Phone apps** (Amit only). Android and iPhone apps that open this site full screen (Capacitor 8 web view in `mobile/`), same server and sign-ins.
-Builds run on **GitHub Actions** (`.github/workflows/hybrix-apps.yml`, recommended: free macOS runners for iPhone) or **GitLab CI** (`.gitlab-ci.yml`).
+Builds run on **GitHub Actions** (`.github/workflows/vinner-apps.yml`, recommended: free macOS runners for iPhone) or **GitLab CI** (`.gitlab-ci.yml`).
 Vinner starts the build, follows it, and serves the files: Download, 7-day test links (`/api/apps/file?t=`), and **Publish** an APK for everyone (`/api/apps/get/android`, shown as "Get the Vinner app" on the About page and in clients' profiles). Server: `server/appbuild.js`. Inside the apps, downloads go to the share sheet (`src/native.ts`). Details and signing: `mobile/README.md`.
 
 ## Settings › General
@@ -537,7 +537,7 @@ Jump links at the top; Emails to clients and Google Calendar grouped under "Emai
 
 ## Achievements (clients)
 
-`src/achievements.ts`: tiers for workouts logged, live sessions, week streak, days in a row, calories, hours, personal bests, kilos lost, goal weight. A new tier pops up a share card (`components/AchievementShare.tsx`, drawn by `achievementSvg` in `brandKit.js`) as an Instagram/WhatsApp story or square post, with Coach's name and the plans link. "My achievements" on My progress lists every badge and the progress to the next. Seen tiers are remembered per device (`hybrix-achv-<clientId>`); Navin can turn the pop-ups off in Settings → Sessions and calls.
+`src/achievements.ts`: tiers for workouts logged, live sessions, week streak, days in a row, calories, hours, personal bests, kilos lost, goal weight. A new tier pops up a share card (`components/AchievementShare.tsx`, drawn by `achievementSvg` in `brandKit.js`) as an Instagram/WhatsApp story or square post, with Coach's name and the plans link. "My achievements" on My progress lists every badge and the progress to the next. Seen tiers are remembered per device (`vinner-achv-<clientId>`); Navin can turn the pop-ups off in Settings → Sessions and calls.
 
 ## Small things
 

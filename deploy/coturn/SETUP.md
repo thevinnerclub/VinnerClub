@@ -44,8 +44,8 @@ Renew the certificate automatically: `sudo crontab -e` and add
 ## 6. Tell the Vinner server
 In `.env.local` (and your host's environment variables):
 ```
-HYBRIX_TURN_URLS=turn:turn.vinner.club:3478?transport=udp,turn:turn.vinner.club:3478?transport=tcp,turns:turn.vinner.club:5349?transport=tcp
-HYBRIX_TURN_SECRET=<the same secret as static-auth-secret>
+VINNER_TURN_URLS=turn:turn.vinner.club:3478?transport=udp,turn:turn.vinner.club:3478?transport=tcp,turns:turn.vinner.club:5349?transport=tcp
+VINNER_TURN_SECRET=<the same secret as static-auth-secret>
 ```
 Restart the app. Each signed-in person now gets a TURN password that expires after 6 hours.
 
@@ -58,7 +58,7 @@ Restart the app. Each signed-in person now gets a TURN password that expires aft
 ## If it doesn't answer
 - `external-ip` must be the **public** IP (`PUBLIC/PRIVATE` on clouds).
 - The UDP range 49160-49999 must be open, not only 3478.
-- The secret in `turnserver.conf` and `HYBRIX_TURN_SECRET` must match exactly.
+- The secret in `turnserver.conf` and `VINNER_TURN_SECRET` must match exactly.
 - The server clock must be right (`timedatectl`): passwords carry an expiry time.
 - Very strict networks allow only port 443. If you need that, give coturn its own IP and set `tls-listening-port=443`
   (and run the container as root so it can use the port), then add `turns:turn.vinner.club:443?transport=tcp`.

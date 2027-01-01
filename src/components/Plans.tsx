@@ -72,7 +72,7 @@ export const Plans = () => {
     const [filter, setFilter] = useState<JoinStatus | 'all'>('new');
     const [loginFor, setLoginFor] = useState<string | null>(null);
     const newCount = joins.filter((j) => j.status === 'new').length;
-    const [tab, setTab] = useSessionState<'plans' | 'requests' | 'settings'>('hybrix-plans-tab', ['plans', 'requests', 'settings'], () => (newCount ? 'requests' : 'plans'));
+    const [tab, setTab] = useSessionState<'plans' | 'requests' | 'settings'>('vinner-plans-tab', ['plans', 'requests', 'settings'], () => (newCount ? 'requests' : 'plans'));
     const coach = state.trainer.name.split(' ')[0];
 
     // First visit: three example plans to start from (only once)

@@ -10,7 +10,7 @@ import { createSignalHub } from '../server/signalhub.js';
 import { buildMetrics } from '../server/metrics.js';
 import { fileStore, openStore } from '../server/store.js';
 
-const env = { HYBRIX_ADMIN_PASSWORD: 'AdminPass#2026', HYBRIX_TECH_PASSWORD: 'TechPass#2026', HYBRIX_TOKEN_SECRET: 'test-secret-test-secret-test-secret' };
+const env = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: 'test-secret-test-secret-test-secret' };
 let clock = Date.now();
 const store = fileStore(null);
 const api = createApi({ store, env, log: { warn() {}, error() {} }, now: () => clock });
@@ -20,18 +20,18 @@ const login = (u, pw) => ({ username: u, salt: 's', hash: hashPassword('s', pw),
 const ok = (name) => console.log(`  ok  ${name}`);
 const signIn = async (u, pw) => (await call('POST', '/api/auth/login', { username: u, password: pw })).body.token;
 
-const navin = await signIn('navin', env.HYBRIX_ADMIN_PASSWORD);
-const amit = await signIn('amit', env.HYBRIX_TECH_PASSWORD);
+const navin = await signIn('navin', env.VINNER_ADMIN_PASSWORD);
+const amit = await signIn('amit', env.VINNER_TECH_PASSWORD);
 assert(navin && amit);
 assert.equal((await call('POST', '/api/auth/login', { username: 'navin', password: 'wrong-password' })).status, 401);
 const state = {
     version: 17,
     trainer: { id: 't-1', name: 'Navin', email: 'navin@vinner.club' },
-    clients: [{ id: 'c-1', name: 'Priya', phone: '+91 98110 45120', email: 'priya@gmail.com', login: login('priya', 'hybrix123') }],
+    clients: [{ id: 'c-1', name: 'Priya', phone: '+91 98110 45120', email: 'priya@gmail.com', login: login('priya', 'vinner123') }],
     templates: [], sessions: [], invoices: [], expenses: [], library: [], logs: [], weights: [], progression: {}, theme: {}, reports: {},
 };
 assert.equal((await call('POST', '/api/import', { state }, navin)).status, 200);
-const priya = await signIn('priya', 'hybrix123');
+const priya = await signIn('priya', 'vinner123');
 assert(priya);
 const added = await call('POST', '/api/sync', { changes: [{ kind: 'clients', id: 'c-2', data: { id: 'c-2', name: 'Arjun', phone: '+91 99860 23314' } }] }, navin);
 assert.equal(added.body.applied, 1);
@@ -73,7 +73,7 @@ assert.equal((await call('GET', '/api/system/architecture')).status, 401);
 assert.equal(arch.body.services.email.state, 'off');
 assert.equal(arch.body.services.github.state, 'off');
 assert(['ok', 'warn'].includes(arch.body.services.neon.state));
-assert(!JSON.stringify(arch.body).includes(env.HYBRIX_TECH_PASSWORD) && !JSON.stringify(arch.body).includes(env.HYBRIX_TOKEN_SECRET));
+assert(!JSON.stringify(arch.body).includes(env.VINNER_TECH_PASSWORD) && !JSON.stringify(arch.body).includes(env.VINNER_TOKEN_SECRET));
 ok('system design status: tech only, email off, no secrets');
 
 clock += 31000; // past the 30 s cache
@@ -88,7 +88,7 @@ assert.equal(m.emails.sent, 1); assert.equal(m.emails.failed, 1);
 assert.deepEqual(m.emails.byKind.Invoice, { sent: 1, failed: 1 });
 assert.equal(m.logins.byDay.length, 7); assert.equal(m.calls.byDay.at(-1).n, 1);
 assert(m.topActions.length && m.db.records.clients === 2);
-assert(!JSON.stringify(m).includes('priya@gmail.com') && !JSON.stringify(m).includes('hybrix123'));
+assert(!JSON.stringify(m).includes('priya@gmail.com') && !JSON.stringify(m).includes('vinner123'));
 ok('counts: logins, active, clients, calls, emails, no personal data');
 const audit = await store.auditList({ limit: 200 });
 assert(audit.some((x) => x.action === 'logout' && x.actor === 'c-1'));

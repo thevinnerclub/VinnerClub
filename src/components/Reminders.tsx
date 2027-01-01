@@ -18,11 +18,11 @@ const SNOOZE_MS = 5 * 60000;
  */
 export const goToReminderSettings = (setView: (v: 'settings') => void) => {
     try {
-        window.localStorage.setItem('hybrix-settings-tab', 'notify');
+        window.localStorage.setItem('vinner-settings-tab', 'notify');
     } catch {
         // fine
     }
-    window.dispatchEvent(new CustomEvent('hybrix-settings-tab', { detail: 'notify' }));
+    window.dispatchEvent(new CustomEvent('vinner-settings-tab', { detail: 'notify' }));
     setView('settings');
     const t0 = Date.now();
     const find = () => {
@@ -99,7 +99,7 @@ export const SessionReminders = () => {
         // Tab in the background and no phone alerts here: show a system notification from the page
         if (!fromPush && document.visibilityState === 'hidden' && !pushIsOn() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
             void navigator.serviceWorker?.getRegistration().then((r) =>
-                r?.showNotification(`Session in ${minsTo(d.start)} min`, { body: nameOf(d), tag: `hybrix-rem-${d.key}`, icon: '/icons/icon-192.png' }),
+                r?.showNotification(`Session in ${minsTo(d.start)} min`, { body: nameOf(d), tag: `vinner-rem-${d.key}`, icon: '/icons/icon-192.png' }),
             );
         }
     };
@@ -125,10 +125,10 @@ export const SessionReminders = () => {
         check();
         const t = window.setInterval(check, 10000);
         const onMsg = (e: MessageEvent) => {
-            const m = e.data as { hybrix?: string; key?: string };
-            if (m?.hybrix === 'reminder' || m?.hybrix === 'reminder-open') {
+            const m = e.data as { vinner?: string; key?: string };
+            if (m?.vinner === 'reminder' || m?.vinner === 'reminder-open') {
                 check();
-                if (m.hybrix === 'reminder-open') setView('sessions');
+                if (m.vinner === 'reminder-open') setView('sessions');
             }
         };
         navigator.serviceWorker?.addEventListener('message', onMsg);

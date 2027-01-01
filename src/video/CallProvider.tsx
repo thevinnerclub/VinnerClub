@@ -92,7 +92,7 @@ export interface ChatMsg {
 }
 
 // Chat lives only in each person's own browser tab (sessionStorage) for 12 hours; the call server just relays it.
-const CHAT_KEY = 'hybrix-chat-v1';
+const CHAT_KEY = 'vinner-chat-v1';
 const CHAT_KEEP = 12 * 3600e3;
 const CHAT_MAX = 300;
 interface ChatStore {

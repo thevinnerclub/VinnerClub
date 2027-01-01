@@ -33,12 +33,12 @@ permissions:
   contents: read
 
 env:
-  HYBRIX_APP_URL: ${{ inputs.app_url }}
-  HYBRIX_APP_NAME: ${{ inputs.app_name }}
-  HYBRIX_APP_ID: ${{ inputs.app_id }}
-  HYBRIX_APP_VERSION: ${{ inputs.version }}
-  HYBRIX_APP_BUILD: ${{ inputs.build_number }}
-  HYBRIX_APP_PLATFORMS: ${{ inputs.platforms }}
+  VINNER_APP_URL: ${{ inputs.app_url }}
+  VINNER_APP_NAME: ${{ inputs.app_name }}
+  VINNER_APP_ID: ${{ inputs.app_id }}
+  VINNER_APP_VERSION: ${{ inputs.version }}
+  VINNER_APP_BUILD: ${{ inputs.build_number }}
+  VINNER_APP_PLATFORMS: ${{ inputs.platforms }}
 
 jobs:
   android:
@@ -75,14 +75,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: contains(inputs.platforms, 'android-apk')
         with:
-          name: hybrix-android-apk-${{ env.HYBRIX_SIGNING }}
+          name: vinner-android-apk-${{ env.VINNER_SIGNING }}
           path: mobile/out/*.apk
           retention-days: 90
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: contains(inputs.platforms, 'android-aab')
         with:
-          name: hybrix-android-aab-${{ env.HYBRIX_SIGNING }}
+          name: vinner-android-aab-${{ env.VINNER_SIGNING }}
           path: mobile/out/*.aab
           retention-days: 90
           if-no-files-found: error
@@ -114,7 +114,7 @@ jobs:
         run: bash scripts/build-ios.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: hybrix-ios-${{ env.HYBRIX_SIGNING == 'signed' && 'ipa' || 'simulator' }}
+          name: vinner-ios-${{ env.VINNER_SIGNING == 'signed' && 'ipa' || 'simulator' }}
           path: |
             mobile/out/*.ipa
             mobile/out/*-simulator.zip

@@ -33,7 +33,7 @@ export const isCoachAdmin = (s: { kind: string } | null | undefined) => s?.kind 
 
 export const SESSION_DAYS = 30;
 const DAY = 864e5;
-const AUTH_KEY = 'hybrix-auth';
+const AUTH_KEY = 'vinner-auth';
 const ROUNDS = 1000;
 
 const env = import.meta.env;
@@ -47,7 +47,7 @@ export const TECH = {
     password: env.VITE_TECH_PASSWORD || 'Amit@2026',
 };
 /** Password given to the demo clients. Replace these logins before real clients use the portal. */
-export const DEMO_PASSWORD = 'hybrix123';
+export const DEMO_PASSWORD = 'vinner123';
 
 // ---- SHA-256 (plain JavaScript, so it also works on http pages where crypto.subtle is missing) ----
 const K = new Uint32Array([

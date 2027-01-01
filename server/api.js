@@ -48,7 +48,7 @@
 // workout logs and weigh-ins, the templates shared with or assigned to them, the exercise library and the
 // coach's public settings. A client may only change a few things: their colours, their weight and goal
 // weight, their own workout logs and weigh-ins, and on their own sessions a reschedule request or a cancellation.
-import { adminFrom, adminVer, checkLogin, clearCookies, clientVer, COOKIE_NAME, isProduction, limiter, newLogin, newSession, parseCookies, randomSecret, readToken, RENEW_AFTER_MS, SESSION_DAYS, sessionCookies, signToken, techFrom, techVer, verifySecret } from './auth.js';
+import { adminFrom, adminVer, checkLogin, clearCookies, clientVer, COOKIE_NAME, isProduction, LEGACY_COOKIE_NAME, limiter, newLogin, newSession, parseCookies, randomSecret, readToken, RENEW_AFTER_MS, SESSION_DAYS, sessionCookies, signToken, techFrom, techVer, verifySecret } from './auth.js';
 import { createUsage, monthOf } from './usage.js';
 import { buildMetrics, clampDays } from './metrics.js';
 import { architectureStatus } from './architecture.js';
@@ -152,7 +152,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const guard = limiter();
     const resetIp = new Map(); // ip -> [timestamps]: at most 10 reset requests per IP per hour
     const resetLoose = new Map(); // unknown account -> [timestamps], so unknown and known accounts answer alike
-    let secret = env.HYBRIX_TOKEN_SECRET || env.HYBRIX_SECRET || null;
+    let secret = env.VINNER_TOKEN_SECRET || env.VINNER_SECRET || null;
     const getSecret = async () => {
         if (secret) return secret;
         secret = await store.getMeta('token_secret');
@@ -168,7 +168,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const fileOf = (fl, name) => ({ status: 200, file: { data: fl.data, type: fl.type, name } });
     const slugName = (s) => String(s || 'vinner').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vinner';
     mailer.start();
-    if (!env.HYBRIX_ADMIN_PASSWORD && !env.VITE_ADMIN_PASSWORD) log.warn?.('[vinner] Using the default admin password. Set HYBRIX_ADMIN_PASSWORD before going live.');
+    if (!env.VINNER_ADMIN_PASSWORD && !env.VITE_ADMIN_PASSWORD) log.warn?.('[vinner] Using the default admin password. Set VINNER_ADMIN_PASSWORD before going live.');
 
     // Maintenance mode, read at most every 5 seconds
     let maintCache = { at: 0, value: null };
@@ -200,7 +200,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         const u = String(username ?? '').trim().toLowerCase();
         if (!u) return null;
         const t = await trainer();
-        if (u === tech.username && u !== admin.username) return { identity: 'tech', kind: 'tech', email: String(env.HYBRIX_TECH_EMAIL || '').trim() };
+        if (u === tech.username && u !== admin.username) return { identity: 'tech', kind: 'tech', email: String(env.VINNER_TECH_EMAIL || '').trim() };
         if (u === admin.username || (t?.email && u === String(t.email).trim().toLowerCase())) return { identity: 'admin', kind: 'admin', email: String(t?.email ?? '').trim() };
         const d = digitsOf(u);
         const c = (await clientsList()).find((x) => !x.deleted && (x.login?.username === u || (x.email && String(x.email).trim().toLowerCase() === u) || (d.length >= 10 && digitsOf(x.phone).slice(-10) === d.slice(-10))));
@@ -242,7 +242,8 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const whoIs = async (headers) => {
         const h = headers.authorization || headers.Authorization || '';
         const bearer = /^Bearer\s+(.+)$/i.exec(h)?.[1];
-        const tok = bearer || parseCookies(headers.cookie || headers.Cookie)[COOKIE_NAME];
+        const jar = bearer ? {} : parseCookies(headers.cookie || headers.Cookie);
+        const tok = bearer || jar[COOKIE_NAME] || jar[LEGACY_COOKIE_NAME];
         if (!tok) return null;
         const via = bearer ? 'bearer' : 'cookie';
         const p = readToken(await getSecret(), tok);
@@ -271,12 +272,12 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     };
     /** A state-changing request signed in by cookie alone must come from this site's own pages: a custom header a foreign page cannot send, and a matching Origin. */
     const csrfOk = (headers) => {
-        if (headers['x-hybrix-csrf'] !== '1') return false;
+        if (headers['x-vinner-csrf'] !== '1' && headers['x-hybrix-csrf'] !== '1') return false;
         const o = headers.origin;
         if (!o) return true;
         try {
             const host = String(headers['x-forwarded-host'] || headers.host || '').split(',')[0].trim();
-            return new URL(o).host === host || String(env.HYBRIX_CORS_ORIGINS || '').split(',').map((s) => s.trim()).includes(o);
+            return new URL(o).host === host || String(env.VINNER_CORS_ORIGINS || '').split(',').map((s) => s.trim()).includes(o);
         } catch {
             return false;
         }
@@ -401,7 +402,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             const me2 = (await store.getCached('clients', me))?.data;
             const dur = [30, 45, 60, 75, 90].includes(Number(data.durationMin)) ? Number(data.durationMin) : 60;
             const hours = (await store.getCached('settings', 'hours'))?.data;
-            if (hours?.asks === 'inside' && times.some((t) => !fitsHoursTz(hours, t, dur, env.HYBRIX_TIMEZONE || 'Asia/Kolkata')))
+            if (hours?.asks === 'inside' && times.some((t) => !fitsHoursTz(hours, t, dur, env.VINNER_TIMEZONE || 'Asia/Kolkata')))
                 return { reject: "Pick times inside your coach's working hours." };
             return { put: { kind, id, data: { id, trainerId: me2?.trainerId ?? String(data.trainerId ?? ''), clientId: me, reason, times, durationMin: dur, at: new Date().toISOString(), status: 'pending' }, deleted: false } };
         }
@@ -434,7 +435,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
     const tellAnswered = async (list) => {
         const t = await trainer();
         const first = String(t?.name ?? 'Your coach').split(' ')[0];
-        const tz = env.HYBRIX_TIMEZONE || 'Asia/Kolkata';
+        const tz = env.VINNER_TIMEZONE || 'Asia/Kolkata';
         for (const a of list) {
             const s = a.sessionId ? (await store.get('sessions', a.sessionId))?.data : null;
             const when = s ? new Date(s.start).toLocaleString('en-IN', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
@@ -442,7 +443,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 type: 'ask',
                 title: a.status === 'approved' ? `${first} booked your session` : `${first} couldn't fit your request`,
                 body: a.status === 'approved' ? `${when}${a.reply ? ` · “${String(a.reply).slice(0, 100)}”` : ''}` : a.reply ? `“${String(a.reply).slice(0, 120)}”` : 'Open Vinner to ask for another time.',
-                tag: `hybrix-ask-${a.id}`,
+                tag: `vinner-ask-${a.id}`,
                 url: '/',
                 ttl: 86400,
             });
@@ -464,7 +465,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                     type: 'call',
                     title: `${first} is calling you`,
                     body: s.unplanned ? `${first} started an instant session. Tap to join.` : `Your ${tpl?.name ? `${tpl.name} ` : ''}session has started. Tap to join.`,
-                    tag: 'hybrix-call',
+                    tag: 'vinner-call',
                     url: '/?answer=1',
                     sessionId: s.id,
                     ttl: 120,
@@ -494,7 +495,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                             type: 'note',
                             title: a.title ? `${first}: ${String(a.title).slice(0, 80)}` : `New message from ${first}`,
                             body: String(a.body ?? '').slice(0, 160),
-                            tag: `hybrix-note-${a.id}`,
+                            tag: `vinner-note-${a.id}`,
                             url: '/',
                             ttl: Math.min(86400, left),
                         });
@@ -571,7 +572,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 };
                 await store.putMany([{ kind: 'joins', id, data, deleted: false }], 'system');
                 await store.audit('public', 'join_request', { plan: data.planName, name, ip });
-                void push.send('admin', { type: 'join', title: `${name} wants to join`, body: `${data.planName} · ${phone}`, tag: `hybrix-join-${id}`, url: '/' }).catch(() => null);
+                void push.send('admin', { type: 'join', title: `${name} wants to join`, body: `${data.planName} · ${phone}`, tag: `vinner-join-${id}`, url: '/' }).catch(() => null);
                 return json(200, { ok: true });
             }
 
@@ -656,8 +657,8 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 }
                 const code = String(randomInt(0, 1000000)).padStart(6, '0');
                 // The same email also carries a one-time link (random token, stored only as a hash). Its address comes
-                // from HYBRIX_PUBLIC_URL, never from the request. A new request ends the older link.
-                const base = String(env.HYBRIX_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+                // from VINNER_PUBLIC_URL, never from the request. A new request ends the older link.
+                const base = String(env.VINNER_PUBLIC_URL || '').trim().replace(/\/+$/, '');
                 const token = /^https?:\/\/[^\s"'<>]+$/i.test(base) ? randomBytes(32).toString('hex') : '';
                 if (rec?.link) await store.setMeta(rec.link, JSON.stringify({ used: t }));
                 const link = token ? `rl_${sha(`${await getSecret()}:rl:${token}`)}` : '';
@@ -761,7 +762,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 } catch {
                     origin = '';
                 }
-                const home = env.HYBRIX_PUBLIC_URL || origin || '/';
+                const home = env.VINNER_PUBLIC_URL || origin || '/';
                 if (gcal.isVerifyState(query.state)) {
                     const back = (q) => ({ status: 302, redirect: `${home.replace(/\/+$/, '')}/?verify=${q}` });
                     if (query.error) return back(`error&msg=${encodeURIComponent('You stopped the Google sign-in.')}`);
@@ -853,7 +854,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             if (who.via === 'cookie' && method !== 'GET' && !csrfOk(headers)) return json(403, { error: 'Blocked: this request did not come from the Vinner app.' });
             if (Date.now() - (who.p.ren ?? who.p.iat ?? 0) > RENEW_AFTER_MS) ctx.renew = who.p; // sliding: activity keeps the session going
 
-            // Verification (only when HYBRIX_REQUIRE_VERIFIED is on): a pending client may only verify their email
+            // Verification (only when VINNER_REQUIRE_VERIFIED is on): a pending client may only verify their email
             if (who.kind === 'client' && who.acc === 'pending' && requireVerified(env) && !path.startsWith('/api/auth/') && !path.startsWith('/api/verify/') && path !== '/api/health' && path !== '/api/public')
                 return json(403, who.gmail ? { error: 'Confirm your Gmail address first.', code: 'verification_required' } : { error: 'Your account is waiting for approval from your coach.', code: 'pending_approval' });
 
@@ -869,7 +870,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 try {
                     if (path === '/api/apps' && method === 'GET') {
                         const list = query.refresh === '0' ? await apps.builds() : await apps.refresh();
-                        return json(200, { provider: apps.provider, missing: apps.missing, target: apps.target, connection: await apps.connection(query.check === '1'), settings: await apps.settings(), builds: list, publicUrl: env.HYBRIX_PUBLIC_URL || '' });
+                        return json(200, { provider: apps.provider, missing: apps.missing, target: apps.target, connection: await apps.connection(query.check === '1'), settings: await apps.settings(), builds: list, publicUrl: env.VINNER_PUBLIC_URL || '' });
                     }
                     if (path === '/api/apps/settings' && method === 'POST') {
                         const s = await apps.saveSettings(body ?? {});
@@ -1060,7 +1061,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 }
                 await save({ ...c, login, access: { status: 'approved', how: 'approval', at, by: actor(who) } });
                 await store.audit(actor(who), 'client_approved', { id: c.id, name: c.name });
-                const url = String(env.HYBRIX_PUBLIC_URL || '').trim();
+                const url = String(env.VINNER_PUBLIC_URL || '').trim();
                 const first = String(c.name ?? '').split(' ')[0] || 'there';
                 const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111"><h2 style="margin:0 0 8px">Your Vinner account is ready</h2><p>Hi ${esc(first)}, your coach approved your account.</p>${url ? `<p>Open Vinner: <a href="${esc(url)}">${esc(url)}</a></p>` : ''}<p>Username: <b>${esc(login.username)}</b></p>${tempPassword ? `<p>Temporary password: <b>${esc(tempPassword)}</b><br><span style="color:#555">You will be asked to choose your own password when you sign in.</span></p>` : '<p style="color:#555">Your password has not changed. Use the one you already have, or choose "Forgot password" on the sign-in page.</p>'}</div>`;
                 let emailSent = false;
@@ -1157,7 +1158,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             }
             if (path === '/api/security/test' && method === 'POST') {
                 if (!who.tech) return json(403, { error: 'Security alerts are for the technical admin.' });
-                const r = await push.send('tech', { type: 'security', title: 'Security alerts are on', body: 'This is how a security alert looks on this device.', tag: 'hybrix-sec-test', url: '/' });
+                const r = await push.send('tech', { type: 'security', title: 'Security alerts are on', body: 'This is how a security alert looks on this device.', tag: 'vinner-sec-test', url: '/' });
                 return json(200, r);
             }
 
@@ -1207,7 +1208,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
             }
             if (path === '/api/roles' && method === 'GET') {
                 if (!staff(who)) return json(403, { error: 'Only the admins can see this.' });
-                return json(200, { ...(await roles()), techUsername: tech.username, techDefaultPassword: !env.HYBRIX_TECH_PASSWORD && !env.VITE_TECH_PASSWORD && !(await credentials()).tech });
+                return json(200, { ...(await roles()), techUsername: tech.username, techDefaultPassword: !env.VINNER_TECH_PASSWORD && !env.VITE_TECH_PASSWORD && !(await credentials()).tech });
             }
             if (path === '/api/roles' && method === 'POST') {
                 if (!staff(who)) return json(403, { error: 'Only the admins can change their titles.' });
@@ -1220,7 +1221,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 });
                 await store.setMeta('roles', JSON.stringify(next));
                 await store.audit(actor(who), 'roles', next);
-                return json(200, { ...next, techUsername: tech.username, techDefaultPassword: !env.HYBRIX_TECH_PASSWORD && !env.VITE_TECH_PASSWORD });
+                return json(200, { ...next, techUsername: tech.username, techDefaultPassword: !env.VINNER_TECH_PASSWORD && !env.VITE_TECH_PASSWORD });
             }
 
             if (path === '/api/system/architecture' && method === 'GET') {
@@ -1301,12 +1302,12 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
 
             if (path === '/api/reminders/test' && method === 'POST') {
                 if (who.kind !== 'admin') return json(403, { error: 'Only the admins get session reminders.' });
-                const r = await push.send(userOf(who), { type: 'reminder', title: 'Session in 10 min · test', body: 'This is how session reminders look on this device.', tag: 'hybrix-rem-test', url: '/' });
+                const r = await push.send(userOf(who), { type: 'reminder', title: 'Session in 10 min · test', body: 'This is how session reminders look on this device.', tag: 'vinner-rem-test', url: '/' });
                 return json(200, { ...r, serverReminders: !reminders.serverless });
             }
 
             if (path === '/api/push/test' && method === 'POST') {
-                const r = await push.send(userOf(who), { type: 'test', title: 'Call alerts are on', body: 'You will get a ring here when your session starts.', tag: 'hybrix-test', url: '/' });
+                const r = await push.send(userOf(who), { type: 'test', title: 'Call alerts are on', body: 'You will get a ring here when your session starts.', tag: 'vinner-test', url: '/' });
                 return json(200, r);
             }
 
@@ -1550,12 +1551,12 @@ const readBody = (req) =>
 export function nodeHandler(getApi, env = {}) {
     let apiRef = null; // for counting the data the API sends (Settings > Usage)
     const countOut = (n) => apiRef?.usage?.addApi(n);
-    const origins = String(env.HYBRIX_CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const origins = String(env.VINNER_CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
     return async (req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://localhost');
         if (!url.pathname.startsWith('/api/')) return next ? next() : undefined;
         const origin = req.headers.origin;
-        const cors = origin && (origins.includes('*') || origins.includes(origin)) ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-headers': 'authorization, content-type, x-hybrix-csrf', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600' } : {};
+        const cors = origin && (origins.includes('*') || origins.includes(origin)) ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-headers': 'authorization, content-type, x-vinner-csrf, x-hybrix-csrf', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600' } : {};
         const send = (status, body, cookies) => {
             const text = JSON.stringify(body);
             const head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Accept-Encoding', ...cors, ...(cookies?.length ? { 'set-cookie': cookies } : {}) };

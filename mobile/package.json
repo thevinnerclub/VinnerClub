@@ -1,8 +1,8 @@
 {
-  "name": "hybrix-mobile",
+  "name": "vinner-mobile",
   "private": true,
   "version": "1.0.0",
-  "description": "Hybrix Android and iPhone apps: a full-screen web view of the Hybrix site (same server, same sign-in).",
+  "description": "Vinner Android and iPhone apps: a full-screen web view of the Vinner site (same server, same sign-in).",
   "type": "module",
   "scripts": {
     "prepare:android": "node scripts/prepare.mjs android",

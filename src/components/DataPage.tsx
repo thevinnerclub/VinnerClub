@@ -17,7 +17,7 @@ const LABELS: Record<string, string> = {
 
 const download = (name: string, data: unknown) => {
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
-    if ((window as unknown as { hybrixNative?: unknown }).hybrixNative) return void saveInApp(blob, name);
+    if ((window as unknown as { vinnerNative?: unknown }).vinnerNative) return void saveInApp(blob, name);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -49,8 +49,8 @@ export const DataPage = () => {
         try {
             if (cloud) {
                 const r = await request<{ exportedAt: string; state: AppState }>('/api/export', { timeout: 60000 });
-                download(`hybrix-backup-${today()}.json`, r);
-            } else download(`hybrix-backup-${today()}.json`, { exportedAt: new Date().toISOString(), state });
+                download(`vinner-backup-${today()}.json`, r);
+            } else download(`vinner-backup-${today()}.json`, { exportedAt: new Date().toISOString(), state });
             notify('Backup downloaded. Keep it somewhere safe: it has every client\'s details.');
         } catch (e) {
             setErr(e instanceof ApiError ? e.message : String(e));

@@ -20,7 +20,7 @@ export interface SyncInfo {
     message?: string;
 }
 
-const CACHE_KEY = 'hybrix-cloud-v1';
+const CACHE_KEY = 'vinner-cloud-v1';
 const CLIENT_KINDS = new Set(['clients', 'sessions', 'logs', 'weights']);
 const CHUNK = 1000;
 

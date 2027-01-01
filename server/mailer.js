@@ -51,7 +51,7 @@ ${foot ? `<p style="font-size:13px;color:#6B7680;line-height:1.5;margin:16px 0 0
 </div></body></html>`;
 
 export function createMailer({ store, gcal, env = {}, log = console, now = () => Date.now() }) {
-    const tz = env.HYBRIX_TIMEZONE || 'Asia/Kolkata';
+    const tz = env.VINNER_TIMEZONE || 'Asia/Kolkata';
     const serverless = !!(env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY);
     const meta = async (k, d) => {
         try {
@@ -63,7 +63,7 @@ export function createMailer({ store, gcal, env = {}, log = console, now = () =>
     const settings = async () => cleanEmails(await meta('email_settings', null));
     const when = (iso, opt = {}) => new Date(iso).toLocaleString('en-IN', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', ...opt });
     const dayOnly = (iso) => new Date(iso).toLocaleDateString('en-IN', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    const appUrl = async () => (env.HYBRIX_PUBLIC_URL || (await gcal.account?.())?.appUrl || 'http://localhost:5173').replace(/\/+$/, '');
+    const appUrl = async () => (env.VINNER_PUBLIC_URL || (await gcal.account?.())?.appUrl || 'http://localhost:5173').replace(/\/+$/, '');
     const live = (recs) => recs.filter((r) => !r.deleted && r.data).map((r) => r.data);
     const load = async () => {
         const [clients, sessions, invoices, templates, tr, theme, reports] = await Promise.all([

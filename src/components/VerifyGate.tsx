@@ -1,5 +1,5 @@
 // Full-screen step for a signed-in client whose email is not confirmed yet. Only shown when the server asks for it
-// (HYBRIX_REQUIRE_VERIFIED is on); otherwise the server never sends verification_required and this stays unused.
+// (VINNER_REQUIRE_VERIFIED is on); otherwise the server never sends verification_required and this stays unused.
 import { useEffect, useState } from 'react';
 import { ApiError, request } from '../cloud/api';
 import { useNow, useStore } from '../store';

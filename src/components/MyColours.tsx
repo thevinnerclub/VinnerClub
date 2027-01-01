@@ -7,7 +7,7 @@ import { lookOf } from '../data';
 import { useStore } from '../store';
 import { Icon, Modal } from '../ui';
 
-export const openMyColours = () => window.dispatchEvent(new Event('hybrix-my-colours'));
+export const openMyColours = () => window.dispatchEvent(new Event('vinner-my-colours'));
 
 /** Whether this client may pick colours (Navin can turn it off in Settings). */
 export const useCanPickColours = () => {
@@ -20,8 +20,8 @@ export const MyColoursHost = ({ clientId }: { clientId: string }) => {
     const [open, setOpen] = useState(false);
     useEffect(() => {
         const f = () => setOpen(true);
-        window.addEventListener('hybrix-my-colours', f);
-        return () => window.removeEventListener('hybrix-my-colours', f);
+        window.addEventListener('vinner-my-colours', f);
+        return () => window.removeEventListener('vinner-my-colours', f);
     }, []);
     const c = state.clients.find((x) => x.id === clientId);
     if (!open || !c) return null;

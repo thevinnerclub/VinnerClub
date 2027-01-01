@@ -6,13 +6,13 @@ import { createApi } from '../server/api.js';
 import { COOKIE_NAME, clientVer, hashPassword, newSession, signToken } from '../server/auth.js';
 import { fileStore } from '../server/store.js';
 const SECRET = 'test-secret-test-secret-test-secret';
-const env = { HYBRIX_ADMIN_PASSWORD: 'AdminPass#2026', HYBRIX_TECH_PASSWORD: 'TechPass#2026', HYBRIX_TOKEN_SECRET: SECRET, HYBRIX_PUBLIC_URL: 'https://app.vinner.test' };
+const env = { VINNER_ADMIN_PASSWORD: 'AdminPass#2026', VINNER_TECH_PASSWORD: 'TechPass#2026', VINNER_TOKEN_SECRET: SECRET, VINNER_PUBLIC_URL: 'https://app.vinner.test' };
 const mails = [];
 const store = fileStore(null);
 const api = createApi({ store, env, log: { warn() {}, error: console.error, info() {} }, sendMail: async (to, subject, html, text) => void mails.push({ to, subject, html, text }) });
 let n = 0;
 const DAY = 864e5;
-const CSRF = { 'x-hybrix-csrf': '1' };
+const CSRF = { 'x-vinner-csrf': '1' };
 const call = (method, path, body, headers = {}) => api.handle({ method, path, body, headers, ip: `ip-${n++}` });
 const ok = (name) => console.log(`  ok  ${name}`);
 const login = (u, pw) => ({ username: u, salt: 's', hash: hashPassword('s', pw), version: 1, updatedAt: '' });
@@ -32,20 +32,20 @@ const at = async (ms, fn) => {
     }
 };
 
-const admin = await call('POST', '/api/auth/login', { username: 'navin', password: env.HYBRIX_ADMIN_PASSWORD });
+const admin = await call('POST', '/api/auth/login', { username: 'navin', password: env.VINNER_ADMIN_PASSWORD });
 assert.equal(admin.status, 200);
-assert.equal((await call('POST', '/api/import', { state: { version: 17, trainer: { id: 't-1', name: 'Navin', email: 'navin@vinner.club' }, clients: [{ id: 'c-1', name: 'Priya', phone: '+91 98110 45120', email: 'priya@gmail.com', login: login('priya', 'hybrix123') }], templates: [], sessions: [], invoices: [], expenses: [], library: [], logs: [], weights: [], progression: {}, theme: {}, reports: {} } }, bearer(admin.body.token))).status, 200);
+assert.equal((await call('POST', '/api/import', { state: { version: 17, trainer: { id: 't-1', name: 'Navin', email: 'navin@vinner.club' }, clients: [{ id: 'c-1', name: 'Priya', phone: '+91 98110 45120', email: 'priya@gmail.com', login: login('priya', 'vinner123') }], templates: [], sessions: [], invoices: [], expenses: [], library: [], logs: [], weights: [], progression: {}, theme: {}, reports: {} } }, bearer(admin.body.token))).status, 200);
 
 // Login sets the cookie
-let r = await call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123' });
+let r = await call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123' });
 assert.equal(r.status, 200);
 let c = sessionCookie(r);
 assert(c, 'session cookie set');
 for (const part of ['HttpOnly', 'SameSite=Lax', 'Path=/', `Max-Age=${30 * 86400}`]) assert(c.line.includes(part), part);
 assert(!c.line.includes('Secure'), 'no Secure over plain http');
-assert(r.cookies.some((x) => x.startsWith('hybrix_in=1') && !x.includes('HttpOnly')), 'readable marker cookie');
+assert(r.cookies.some((x) => x.startsWith('vinner_in=1') && !x.includes('HttpOnly')), 'readable marker cookie');
 ok('login sets an HttpOnly, SameSite=Lax, 30-day cookie');
-r = await call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123' }, { 'x-forwarded-proto': 'https' });
+r = await call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123' }, { 'x-forwarded-proto': 'https' });
 assert(sessionCookie(r).line.includes('; Secure'));
 ok('cookie is Secure over https');
 // Only a hash of the session id is stored, never the token
@@ -54,7 +54,7 @@ assert(sid && !(await store.getMeta(`sess_${sid}`)));
 ok('stored session key is a hash, not the id');
 
 // A request with only the cookie is signed in
-const priya = sessionCookie(await call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123' }));
+const priya = sessionCookie(await call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123' }));
 r = await call('GET', '/api/auth/me', undefined, priya.header);
 assert.equal(r.status, 200);
 assert.equal(r.body.session.kind, 'client');
@@ -98,20 +98,20 @@ assert.equal((await call('GET', '/api/auth/me', undefined, { cookie: `${COOKIE_N
 ok('expired and tampered cookies are rejected');
 
 // Without "keep me signed in": a browser-session cookie and a one-day token
-r = await call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123', remember: false });
+r = await call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123', remember: false });
 assert(!sessionCookie(r).line.includes('Max-Age') && !sessionCookie(r).line.includes('Expires'));
 assert(r.body.session.expiresAt < Date.now() + 1.1 * DAY && r.body.remember === false);
 assert.equal((await call('GET', '/api/auth/me', undefined, sessionCookie(r).header)).body.remember, false);
 ok('remember:false gives a session cookie and a one-day token');
 
 // Sign out revokes the session (the cookie and any copy of the token) and clears the cookie
-const dev = await call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123' });
+const dev = await call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123' });
 const devCookie = sessionCookie(dev);
 assert.equal((await call('POST', '/api/auth/logout', {}, devCookie.header)).status, 403); // cookie-only needs the app header
 assert.equal((await call('GET', '/api/auth/me', undefined, devCookie.header)).status, 200);
 r = await call('POST', '/api/auth/logout', {}, { ...devCookie.header, ...CSRF });
 assert.equal(r.status, 200);
-assert(r.cookies.some((x) => x.startsWith(`${COOKIE_NAME}=;`) && x.includes('Max-Age=0')) && r.cookies.some((x) => x.startsWith('hybrix_in=;')));
+assert(r.cookies.some((x) => x.startsWith(`${COOKIE_NAME}=;`) && x.includes('Max-Age=0')) && r.cookies.some((x) => x.startsWith('vinner_in=;')));
 assert.equal((await call('GET', '/api/auth/me', undefined, devCookie.header)).status, 401);
 assert.equal((await call('GET', '/api/auth/me', undefined, bearer(dev.body.token))).status, 401);
 assert.equal((await call('GET', '/api/auth/me', undefined, priya.header)).status, 200, 'other devices stay signed in');
@@ -128,8 +128,8 @@ assert.equal((await call('GET', '/api/auth/me', undefined, up.header)).status, 2
 ok('older tokens keep working and gain a cookie');
 
 // A password reset (by emailed code) ends every other session
-const a = sessionCookie(await call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123' }));
-const b = sessionCookie(await call('POST', '/api/auth/login', { username: 'priya', password: 'hybrix123' }));
+const a = sessionCookie(await call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123' }));
+const b = sessionCookie(await call('POST', '/api/auth/login', { username: 'priya', password: 'vinner123' }));
 assert.equal((await call('GET', '/api/auth/me', undefined, a.header)).status, 200);
 assert.equal((await call('POST', '/api/auth/reset/request', { username: 'priya' })).status, 200);
 const code = /letter-spacing:8px[^>]*>(\d{6})</.exec(mails.at(-1).html)[1];

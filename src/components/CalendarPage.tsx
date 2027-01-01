@@ -138,7 +138,7 @@ export const CalendarPage = () => {
     const [pendReason, setPendReason] = useState('');
     const [mode, setMode] = useState<Mode>(() => {
         try {
-            const v = window.localStorage.getItem('hybrix-cal-mode') as Mode | null;
+            const v = window.localStorage.getItem('vinner-cal-mode') as Mode | null;
             if (v === 'week' || v === 'month' || v === 'list') return v;
         } catch {
             /* fine */
@@ -156,7 +156,7 @@ export const CalendarPage = () => {
     const [booking, setBooking] = useState<string | null | undefined>(undefined);
     const [colorBy, setColorByRaw] = useState<'status' | 'client'>(() => {
         try {
-            return window.localStorage.getItem('hybrix-cal-color') === 'client' ? 'client' : 'status';
+            return window.localStorage.getItem('vinner-cal-color') === 'client' ? 'client' : 'status';
         } catch {
             return 'status';
         }
@@ -164,7 +164,7 @@ export const CalendarPage = () => {
     const setColorBy = (v: 'status' | 'client') => {
         setColorByRaw(v);
         try {
-            window.localStorage.setItem('hybrix-cal-color', v);
+            window.localStorage.setItem('vinner-cal-color', v);
         } catch {
             /* fine */
         }
@@ -179,7 +179,7 @@ export const CalendarPage = () => {
     const setModeSaved = (m: Mode) => {
         setMode(m);
         try {
-            window.localStorage.setItem('hybrix-cal-mode', m);
+            window.localStorage.setItem('vinner-cal-mode', m);
         } catch {
             /* fine */
         }

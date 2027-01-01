@@ -156,10 +156,10 @@ export const GoogleCalendarCard = () => {
                                     <span>
                                         Add these to the server settings, then restart it:
                                         <br />
-                                        {(st.missing.length ? st.missing : ['HYBRIX_GOOGLE_CLIENT_ID', 'HYBRIX_GOOGLE_CLIENT_SECRET']).map((m) => (
+                                        {(st.missing.length ? st.missing : ['VINNER_GOOGLE_CLIENT_ID', 'VINNER_GOOGLE_CLIENT_SECRET']).map((m) => (
                                             <Code key={m} text={m} onCopied={() => notify('Copied')} />
                                         ))}
-                                        <Code text="HYBRIX_PUBLIC_URL" onCopied={() => notify('Copied')} /> <small className="muted">(the address clients open)</small>
+                                        <Code text="VINNER_PUBLIC_URL" onCopied={() => notify('Copied')} /> <small className="muted">(the address clients open)</small>
                                     </span>
                                 </li>
                             </ol>

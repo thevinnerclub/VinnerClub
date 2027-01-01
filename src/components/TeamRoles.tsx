@@ -89,7 +89,7 @@ export const TeamRoles = () => {
                     ))}
                 </ol>
                 {roles.techDefaultPassword && (isCoach || isTech) && (
-                    <p className="sysbad" style={{ marginTop: 10 }}>{roles.tech.name}'s password is still the default. Set HYBRIX_TECH_PASSWORD on the server.</p>
+                    <p className="sysbad" style={{ marginTop: 10 }}>{roles.tech.name}'s password is still the default. Set VINNER_TECH_PASSWORD on the server.</p>
                 )}
             </section>
 

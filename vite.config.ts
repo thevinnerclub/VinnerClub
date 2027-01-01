@@ -10,7 +10,7 @@ const server = (env: Record<string, string>): Plugin => {
     let api: ReturnType<typeof backend> | null = null;
     const getApi = () => (api ??= backend(env));
     return {
-        name: 'hybrix-server',
+        name: 'vinner-server',
         configureServer(s) {
             if (s.httpServer) attachSignaling(s.httpServer);
             s.middlewares.use((req, res, next) => (req.url?.startsWith('/api/') ? void getApi()(req, res, next) : next()));
@@ -27,14 +27,14 @@ const server = (env: Record<string, string>): Plugin => {
 const https = process.env.HTTPS === '1';
 
 export default defineConfig(({ mode }) => {
-    // .env / .env.local values (DATABASE_URL, HYBRIX_*) for the API, without exposing them to the browser
+    // .env / .env.local values (DATABASE_URL, VINNER_*) for the API, without exposing them to the browser
     const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env } as Record<string, string>;
     return {
         plugins: [react(), server(env), ...(https ? [basicSsl()] : [])],
         // Shown on the admin's System page
         define: {
-            __HYBRIX_VERSION__: JSON.stringify(process.env.npm_package_version || 'dev'),
-            __HYBRIX_BUILT__: JSON.stringify(new Date().toISOString()),
+            __VINNER_VERSION__: JSON.stringify(process.env.npm_package_version || 'dev'),
+            __VINNER_BUILT__: JSON.stringify(new Date().toISOString()),
         },
         // allowedHosts: a free Cloudflare test link (npm run dev:tunnel) gives phones a real certificate,
         // which call alerts need (the Wi-Fi address's test certificate isn't accepted for them)

@@ -35,7 +35,7 @@ interface Msg {
     ok?: boolean;
 }
 
-const ME_KEY = 'hybrix-guest-me';
+const ME_KEY = 'vinner-guest-me';
 const parseHash = () => {
     const m = /^#join\/?([a-z]{3}-[a-z]{4}-[a-z]{3})?(?:\/(\d{4,8}))?/i.exec(window.location.hash);
     return { code: (m?.[1] ?? '').toLowerCase(), pin: m?.[2] ?? '' };

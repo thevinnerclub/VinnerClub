@@ -9,7 +9,7 @@ import { useStore } from '../store';
 import { Field, Icon, Modal } from '../ui';
 import { PhotoPicker } from './PhotoPicker';
 
-const LATER = 'hybrix-profile-later';
+const LATER = 'vinner-profile-later';
 const GENDERS: Array<[Gender, string]> = [
     ['female', 'Female'],
     ['male', 'Male'],

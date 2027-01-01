@@ -27,7 +27,7 @@ const CHECKS = {
         }
     },
     github: async ({ env, apps }) => {
-        if (!(env.HYBRIX_GITHUB_REPO && env.HYBRIX_GITHUB_TOKEN)) return { state: 'off', detail: 'Repository or token not configured' };
+        if (!(env.VINNER_GITHUB_REPO && env.VINNER_GITHUB_TOKEN)) return { state: 'off', detail: 'Repository or token not configured' };
         try {
             const c = await timed(() => apps.connection(false), 8000);
             return c.ok ? { state: 'ok', detail: 'Repository and build workflow reachable' } : { state: 'down', detail: 'Configured, but GitHub or the workflow is not reachable' };

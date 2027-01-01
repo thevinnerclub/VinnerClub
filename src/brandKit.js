@@ -363,8 +363,8 @@ export const svgUrl = (svgText) => `data:image/svg+xml;charset=utf-8,${encodeURI
 
 export const saveBlob = (blob, name) => {
     // Phone apps: the share sheet saves it (see src/native.ts)
-    if (typeof window !== 'undefined' && window.hybrixNative) {
-        void window.hybrixNative.saveFile(blob, name).catch(() => undefined);
+    if (typeof window !== 'undefined' && window.vinnerNative) {
+        void window.vinnerNative.saveFile(blob, name).catch(() => undefined);
         return;
     }
     const url = URL.createObjectURL(blob);

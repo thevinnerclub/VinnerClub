@@ -19,10 +19,10 @@ let errTotal = 0;
 
 const vid = () => {
     try {
-        let v = window.localStorage.getItem('hybrix-vid');
+        let v = window.localStorage.getItem('vinner-vid');
         if (!v) {
             v = Math.random().toString(36).slice(2, 12);
-            window.localStorage.setItem('hybrix-vid', v);
+            window.localStorage.setItem('vinner-vid', v);
         }
         return v;
     } catch {

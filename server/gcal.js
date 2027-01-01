@@ -4,7 +4,7 @@
 // Moving a session updates the event; cancelling it removes the event (Google tells the clients).
 //
 // Setup (once): a Google Cloud OAuth client (Web), with redirect URI <app address>/api/google/callback.
-//   HYBRIX_GOOGLE_CLIENT_ID, HYBRIX_GOOGLE_CLIENT_SECRET, and HYBRIX_PUBLIC_URL (the address clients open).
+//   VINNER_GOOGLE_CLIENT_ID, VINNER_GOOGLE_CLIENT_SECRET, and VINNER_PUBLIC_URL (the address clients open).
 // Then Navin presses Connect Google Calendar in Settings > General.
 //
 // Stored in hx_meta (server only): gcal_account (refresh token, encrypted), gcal_options, gcal_map (session or
@@ -95,7 +95,7 @@ export const buildEvent = ({ key, sessions, clientsById, templatesById, trainer,
         source: { title: 'Vinner', url: link },
         colorId: '6',
         reminders: opts.popupMin ? { useDefault: false, overrides: [{ method: 'popup', minutes: opts.popupMin }] } : { useDefault: true },
-        extendedProperties: { private: { hybrix: key } },
+        extendedProperties: { private: { vinner: key } },
     };
     const hash = createHash('sha256')
         .update(JSON.stringify([summary, description, event.start.dateTime, event.end.dateTime, attendees.map((a) => a.email).sort(), opts.popupMin]))
@@ -106,9 +106,9 @@ export const buildEvent = ({ key, sessions, clientsById, templatesById, trainer,
 
 export function createGcal({ store, env = {}, log = console, fetchImpl = globalThis.fetch, now = () => Date.now(), getSecret }) {
     const smtp = createSmtp(env, log);
-    const clientId = env.HYBRIX_GOOGLE_CLIENT_ID || '';
-    const clientSecret = env.HYBRIX_GOOGLE_CLIENT_SECRET || '';
-    const tz = env.HYBRIX_TIMEZONE || 'Asia/Kolkata';
+    const clientId = env.VINNER_GOOGLE_CLIENT_ID || '';
+    const clientSecret = env.VINNER_GOOGLE_CLIENT_SECRET || '';
+    const tz = env.VINNER_TIMEZONE || 'Asia/Kolkata';
     const configured = !!(clientId && clientSecret);
     const serverless = !!(env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY);
     let access = null; // { token, until }
@@ -235,7 +235,7 @@ export function createGcal({ store, env = {}, log = console, fetchImpl = globalT
             // a session that moved out of an event (another time, or out of a class)
             for (const [k, m] of Object.entries(map)) if ((m.sessions ?? []).some((id) => todo.has(id) || keys?.has(id) || clientIds?.has(byId.get(id)?.clientId))) todo.add(k);
         }
-        const appUrl = env.HYBRIX_PUBLIC_URL || acc.appUrl || 'http://localhost:5173';
+        const appUrl = env.VINNER_PUBLIC_URL || acc.appUrl || 'http://localhost:5173';
         let lastError = '';
         for (const k of todo) {
             const list = want.get(k);
@@ -303,14 +303,14 @@ export function createGcal({ store, env = {}, log = console, fetchImpl = globalT
         async status() {
             const acc = await account();
             const st = await metaJson('gcal_status', {});
-            return { configured, connected: !!acc?.refresh, email: acc?.email ?? '', connectedAt: acc?.connectedAt ?? null, options: await options(), status: st, missing: configured ? [] : ['HYBRIX_GOOGLE_CLIENT_ID', 'HYBRIX_GOOGLE_CLIENT_SECRET'].filter((k) => !env[k]) };
+            return { configured, connected: !!acc?.refresh, email: acc?.email ?? '', connectedAt: acc?.connectedAt ?? null, options: await options(), status: st, missing: configured ? [] : ['VINNER_GOOGLE_CLIENT_ID', 'VINNER_GOOGLE_CLIENT_SECRET'].filter((k) => !env[k]) };
         },
         async setOptions(o) {
             const c = cleanGcalOptions({ ...(await options()), ...(o ?? {}) });
             await store.setMeta('gcal_options', JSON.stringify(c));
             return c;
         },
-        redirectUri: (origin) => `${(env.HYBRIX_PUBLIC_URL || origin).replace(/\/+$/, '')}/api/google/callback`,
+        redirectUri: (origin) => `${(env.VINNER_PUBLIC_URL || origin).replace(/\/+$/, '')}/api/google/callback`,
         async authUrl(origin) {
             const state = `${now().toString(36)}.${randomBytes(9).toString('base64url')}.${Buffer.from(origin).toString('base64url')}`;
             const q = new URLSearchParams({

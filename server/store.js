@@ -425,5 +425,5 @@ export function fileStore(file) {
 
 export async function openStore(env = process.env) {
     if (env.DATABASE_URL) return pgStore(env.DATABASE_URL);
-    return fileStore(env.HYBRIX_DATA_FILE || path.resolve(process.cwd(), 'data', 'hybrix-db.json'));
+    return fileStore(env.VINNER_DATA_FILE || path.resolve(process.cwd(), 'data', 'hybrix-db.json'));
 }

@@ -10,12 +10,12 @@ Sign in as the technical admin → **Settings → Phone apps**.
 
 1. **Build service (once):** put this project on GitHub, create a fine-grained token for the repository
    (Actions: Read and write, Contents: Read-only), and set on the server:
-   `HYBRIX_GITHUB_REPO=owner/repo`, `HYBRIX_GITHUB_TOKEN=…` (and `HYBRIX_GITHUB_REF` if not `main`).
-   GitLab instead: `HYBRIX_GITLAB_PROJECT`, `HYBRIX_GITLAB_TOKEN` (api scope), optional `HYBRIX_GITLAB_URL`.
+   `VINNER_GITHUB_REPO=owner/repo`, `VINNER_GITHUB_TOKEN=…` (and `VINNER_GITHUB_REF` if not `main`).
+   GitLab instead: `VINNER_GITLAB_PROJECT`, `VINNER_GITLAB_TOKEN` (api scope), optional `VINNER_GITLAB_URL`.
 2. **App details:** name, app id (e.g. `club.vinner.app`, never change after publishing), the https web address,
    version.
 3. **Build apps:** pick Android APK, Google Play bundle and/or iPhone. Vinner starts
-   `.github/workflows/hybrix-apps.yml` (or `.gitlab-ci.yml`), follows it, and lists the files.
+   `.github/workflows/vinner-apps.yml` (or `.gitlab-ci.yml`), follows it, and lists the files.
 4. **Hand out:** Download, a 7-day **Test link** / WhatsApp, or **Publish** an APK: clients then see
    "Get the Vinner app" on the About page and in their profile (`/api/apps/get/android`).
    For iPhone, paste the TestFlight or App Store link.
@@ -36,8 +36,8 @@ Needs Node 22+, JDK 21 + Android Studio (Otter or newer) for Android, Xcode 26+ 
 ```bash
 cd mobile
 npm install
-HYBRIX_APP_URL=https://vinner.club HYBRIX_APP_VERSION=1.0.0 HYBRIX_APP_BUILD=1 npm run android   # → out/*.apk
-HYBRIX_APP_URL=https://vinner.club npm run ios                                                 # → out/*.ipa or *-simulator.zip
+VINNER_APP_URL=https://vinner.club VINNER_APP_VERSION=1.0.0 VINNER_APP_BUILD=1 npm run android   # → out/*.apk
+VINNER_APP_URL=https://vinner.club npm run ios                                                 # → out/*.ipa or *-simulator.zip
 npx cap open android   # or: npx cap open ios, to run on a phone from Android Studio / Xcode
 ```
 

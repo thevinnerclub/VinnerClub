@@ -87,7 +87,7 @@ interface Store {
     visibleTemplates: Template[];
 }
 
-const KEY = 'hybrix-state-v1';
+const KEY = 'vinner-state-v1';
 const Ctx = createContext<Store | null>(null);
 
 const load = (): { state: AppState; persisted: boolean } => {
@@ -97,7 +97,7 @@ const load = (): { state: AppState; persisted: boolean } => {
             const migrated = migrateState(JSON.parse(raw));
             if (migrated) return { state: tidySessions(migrated), persisted: true };
         }
-        window.localStorage.setItem('hybrix-probe', '1');
+        window.localStorage.setItem('vinner-probe', '1');
         return { state: buildSeed(), persisted: true };
     } catch {
         return { state: buildSeed(), persisted: false };
@@ -136,7 +136,7 @@ const BootScreen = ({ message, error, onRetry, onSignOut }: { message: string; e
     );
 };
 
-const API_KEY = 'hybrix-has-api';
+const API_KEY = 'vinner-has-api';
 const rememberedApi = () => {
     try {
         return window.localStorage.getItem(API_KEY);
@@ -223,11 +223,11 @@ const StoreCore = ({ children, cloud, db }: { children: ReactNode; cloud: boolea
         initialAuth?.kind === 'client' && initialAuth.clientId ? { kind: 'client', clientId: initialAuth.clientId } : { kind: 'trainer' },
     );
     // The page survives a refresh of this browser tab
-    const [view, setViewRaw] = useState<View>(() => readSession<View>('hybrix-view', VIEWS, 'sessions'));
+    const [view, setViewRaw] = useState<View>(() => readSession<View>('vinner-view', VIEWS, 'sessions'));
     const setView = useCallback((v: View | ((p: View) => View)) => {
         setViewRaw((p) => {
             const n = typeof v === 'function' ? v(p) : v;
-            writeSession('hybrix-view', n);
+            writeSession('vinner-view', n);
             return n;
         });
     }, []);

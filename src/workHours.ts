@@ -1,5 +1,5 @@
 // Navin's working hours and time off. Times are wall-clock in Navin's own time zone (the browser's here,
-// HYBRIX_TIMEZONE on the server). Used by the Calendar (greys out the rest), booking warnings, and clients'
+// VINNER_TIMEZONE on the server). Used by the Calendar (greys out the rest), booking warnings, and clients'
 // session requests (which must fall inside the hours when Navin chooses so).
 import type { AppState } from './data';
 

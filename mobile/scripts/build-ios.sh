@@ -10,8 +10,8 @@
 # Without them you get a Simulator build (.zip): it runs in Xcode's iPhone Simulator, not on a real iPhone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-V="${HYBRIX_APP_VERSION:-1.0.0}"
-B="${HYBRIX_APP_BUILD:-1}"
+V="${VINNER_APP_VERSION:-1.0.0}"
+B="${VINNER_APP_BUILD:-1}"
 OUT="$PWD/out"
 mkdir -p "$OUT"
 
@@ -24,7 +24,7 @@ if [[ -d ios/App/App.xcworkspace ]]; then SRC=(-workspace ios/App/App.xcworkspac
 
 if [[ -n "${IOS_CERT_P12_BASE64:-}" && -n "${IOS_PROFILE_BASE64:-}" && -n "${IOS_TEAM_ID:-}" ]]; then
   TMP="${RUNNER_TEMP:-$(mktemp -d)}"
-  KC="$TMP/hybrix-build.keychain-db"
+  KC="$TMP/vinner-build.keychain-db"
   KCP="$(uuidgen)"
   security create-keychain -p "$KCP" "$KC"
   security set-keychain-settings -lut 3600 "$KC"
@@ -60,7 +60,7 @@ if [[ -n "${IOS_CERT_P12_BASE64:-}" && -n "${IOS_PROFILE_BASE64:-}" && -n "${IOS
 </dict></plist>
 PLIST
   xcodebuild -exportArchive -archivePath "$OUT/App.xcarchive" -exportPath "$OUT/ipa" -exportOptionsPlist "$OUT/ExportOptions.plist"
-  mv "$OUT"/ipa/*.ipa "$OUT/hybrix-$V-$B.ipa"
+  mv "$OUT"/ipa/*.ipa "$OUT/vinner-$V-$B.ipa"
   rm -rf "$OUT/ipa" "$OUT/App.xcarchive" "$TMP/cert.p12"
   security delete-keychain "$KC" || true
   MODE=signed
@@ -69,10 +69,10 @@ else
   xcodebuild "${SRC[@]}" -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$OUT/dd" CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$B" build
   APP="$(find "$OUT/dd" -type d -name 'App.app' -path '*iphonesimulator*' | head -1)"
-  (cd "$(dirname "$APP")" && zip -qry "$OUT/hybrix-$V-$B-simulator.zip" App.app)
+  (cd "$(dirname "$APP")" && zip -qry "$OUT/vinner-$V-$B-simulator.zip" App.app)
   rm -rf "$OUT/dd"
   MODE=simulator
 fi
 ls -la "$OUT"
-[[ -n "${GITHUB_ENV:-}" ]] && echo "HYBRIX_SIGNING=$MODE" >> "$GITHUB_ENV"
+[[ -n "${GITHUB_ENV:-}" ]] && echo "VINNER_SIGNING=$MODE" >> "$GITHUB_ENV"
 echo "✔ iPhone build done ($MODE)"

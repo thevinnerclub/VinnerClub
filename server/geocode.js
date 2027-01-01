@@ -17,18 +17,18 @@ const CITY_BOX = {
     bengaluru: [12.9716, 77.5946], bangalore: [12.9716, 77.5946], mumbai: [19.076, 72.8777], delhi: [28.6139, 77.209], 'new delhi': [28.6139, 77.209],
     chennai: [13.0827, 80.2707], hyderabad: [17.385, 78.4867], pune: [18.5204, 73.8567], kolkata: [22.5726, 88.3639], gurugram: [28.4595, 77.0266], noida: [28.5355, 77.391],
 };
-/** Prefer results near the coach's city (HYBRIX_GEO_CITY, or the city the app sends). Not a hard limit. */
+/** Prefer results near the coach's city (VINNER_GEO_CITY, or the city the app sends). Not a hard limit. */
 const boxFor = (city) => {
     const c = CITY_BOX[String(city ?? '').trim().toLowerCase()];
     return c ? `&viewbox=${c[1] - 0.45},${c[0] + 0.45},${c[1] + 0.45},${c[0] - 0.45}&bounded=0` : '';
 };
 
 export async function geocode(q, env = {}, fetchImpl = globalThis.fetch, city = '') {
-    const near = city || env.HYBRIX_GEO_CITY || '';
+    const near = city || env.VINNER_GEO_CITY || '';
     const key = `${q.toLowerCase()}|${String(near).toLowerCase()}`;
     if (cache.has(key)) return cache.get(key);
-    const contact = String(env.HYBRIX_GEO_CONTACT || env.HYBRIX_VAPID_SUBJECT || env.OFFICIAL_EMAIL || 'navin@vinner.club').replace(/^mailto:/, '');
-    const country = env.HYBRIX_GEO_COUNTRY === undefined ? 'in' : String(env.HYBRIX_GEO_COUNTRY);
+    const contact = String(env.VINNER_GEO_CONTACT || env.VINNER_VAPID_SUBJECT || env.OFFICIAL_EMAIL || 'navin@vinner.club').replace(/^mailto:/, '');
+    const country = env.VINNER_GEO_COUNTRY === undefined ? 'in' : String(env.VINNER_GEO_COUNTRY);
     const run = chain.then(async () => {
         for (const t of geoTries(q)) {
             const wait = last + 1100 - Date.now();
@@ -69,7 +69,7 @@ export const formatPlace = (a = {}) => {
 export async function reverseGeocode(lat, lng, env = {}, fetchImpl = globalThis.fetch) {
     const key = `r:${lat.toFixed(5)},${lng.toFixed(5)}`;
     if (cache.has(key)) return cache.get(key);
-    const contact = String(env.HYBRIX_GEO_CONTACT || env.HYBRIX_VAPID_SUBJECT || env.OFFICIAL_EMAIL || 'navin@vinner.club').replace(/^mailto:/, '');
+    const contact = String(env.VINNER_GEO_CONTACT || env.VINNER_VAPID_SUBJECT || env.OFFICIAL_EMAIL || 'navin@vinner.club').replace(/^mailto:/, '');
     const run = chain.then(async () => {
         const wait = last + 1100 - Date.now();
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));

@@ -46,13 +46,13 @@ export const ClientMap = ({
     const households = groupHouseholds(clients).filter((g) => g.length > 1);
     const lines = households.filter((g) => g.every((c) => c.geo)).map((g) => [g[0].id, g[1].id] as [string, string]);
     const [areaKm, setAreaKmRaw] = useState<number>(() => {
-        const v = Number(window.localStorage.getItem('hybrix-area-km'));
+        const v = Number(window.localStorage.getItem('vinner-area-km'));
         return AREA_SIZES.some((a) => a.km === v) ? v : 3;
     });
     const setAreaKm = (km: number) => {
         setAreaKmRaw(km);
         try {
-            window.localStorage.setItem('hybrix-area-km', String(km));
+            window.localStorage.setItem('vinner-area-km', String(km));
         } catch {
             // fine
         }

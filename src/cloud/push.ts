@@ -2,7 +2,7 @@
 import { API_URL } from './config';
 import { getToken, request } from './api';
 
-const FLAG = 'hybrix-push';
+const FLAG = 'vinner-push';
 
 export const pushSupported = () =>
     typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

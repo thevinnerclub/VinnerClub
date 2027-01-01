@@ -106,8 +106,8 @@ export const GlobalBusy = () => {
             window.clearTimeout(t);
             t = window.setTimeout(() => setTimedOut(false), 8000);
         };
-        window.addEventListener('hybrix-api-timeout', f);
-        return () => (window.removeEventListener('hybrix-api-timeout', f), window.clearTimeout(t));
+        window.addEventListener('vinner-api-timeout', f);
+        return () => (window.removeEventListener('vinner-api-timeout', f), window.clearTimeout(t));
     }, []);
     useEffect(() => {
         if (p.fg > 0) setTimedOut(false);

@@ -16,7 +16,7 @@ export interface SideItem {
     icon: string;
 }
 
-const MINI_KEY = 'hybrix-nav-mini';
+const MINI_KEY = 'vinner-nav-mini';
 /** Slim mode, saved per device. Narrow laptops start slim until the person chooses. */
 export const useNavMini = () => {
     const [mini, setMini] = useState(() => {

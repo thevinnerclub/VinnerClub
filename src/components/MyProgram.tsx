@@ -183,7 +183,7 @@ const ExerciseList = ({ clientId }: { clientId: string }) => {
 const Workouts = ({ clientId }: { clientId: string }) => {
     const { state, openLogger, visibleTemplates } = useStore();
     const focuses = [...new Set(visibleTemplates.map((t) => t.focus))] as Focus[];
-    const [focus, setFocus] = useSessionState<string>('hybrix-myprog-focus', ['All', ...focuses], 'All');
+    const [focus, setFocus] = useSessionState<string>('vinner-myprog-focus', ['All', ...focuses], 'All');
     const [openId, setOpenId] = useState<string | null>(() => visibleTemplates[0]?.id ?? null);
     const lastDone = (t: Template) =>
         state.logs
