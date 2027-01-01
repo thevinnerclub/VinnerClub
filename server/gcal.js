@@ -10,6 +10,7 @@
 // Stored in hx_meta (server only): gcal_account (refresh token, encrypted), gcal_options, gcal_map (session or
 // class -> Google event id and a hash of what was sent), gcal_status (last sync, last error).
 import { createSmtp } from './smtp.js';
+import { htmlToText } from './emailText.js';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 
 const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/gmail.send'];
@@ -367,7 +368,15 @@ export function createGcal({ store, env = {}, log = console, fetchImpl = globalT
             if (!(await this.canMail())) throw Object.assign(new Error('Email sending is not set up.'), { code: 'no_mail' });
             const t = await token();
             const wrap = (b) => b.toString('base64').replace(/.{76}/g, '$&\r\n');
-            const head = [`To: ${to}`, `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`, 'MIME-Version: 1.0'];
+            const head = [`To: ${to}`, `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0'];
+            // Always multipart/alternative: a plain-text part first, then the HTML (inside multipart/mixed when there are attachments)
+            const alt = `hx_${randomBytes(9).toString('hex')}`;
+            const plain = String(text ?? '').trim() || htmlToText(html);
+            const altBody = [
+                `--${alt}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(plain)),
+                `--${alt}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(html)),
+                `--${alt}--`,
+            ];
             let raw;
             if (attachments?.length) {
                 const bd = `hx_${randomBytes(9).toString('hex')}`;
@@ -376,15 +385,14 @@ export function createGcal({ store, env = {}, log = console, fetchImpl = globalT
                     `Content-Type: multipart/mixed; boundary="${bd}"`,
                     '',
                     `--${bd}`,
-                    'Content-Type: text/html; charset=UTF-8',
-                    'Content-Transfer-Encoding: base64',
+                    `Content-Type: multipart/alternative; boundary="${alt}"`,
                     '',
-                    wrap(Buffer.from(html)),
-                    ...attachments.flatMap((a) => [`--${bd}`, `Content-Type: ${a.type}; name="${a.filename}"`, `Content-Disposition: attachment; filename="${a.filename}"`, 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(a.data))]),
+                    ...altBody,
+                    ...attachments.flatMap((a) => [`--${bd}`, `Content-Type: ${a.type || 'application/pdf'}; name="${a.filename}"`, `Content-Disposition: attachment; filename="${a.filename}"`, 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(a.data))]),
                     `--${bd}--`,
                     '',
                 ].join('\r\n');
-            } else raw = [...head, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(html))].join('\r\n');
+            } else raw = [...head, `Content-Type: multipart/alternative; boundary="${alt}"`, '', ...altBody, ''].join('\r\n');
             const r = await fetchImpl('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify({ raw: Buffer.from(raw).toString('base64url') }) });
             if (!r.ok) {
                 let msg = '';

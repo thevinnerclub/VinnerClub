@@ -12,7 +12,6 @@ const safeUrl = (u) => (/^https?:\/\/[^\s"'<>]+$/i.test(String(u ?? '')) ? Strin
 
 const shell = ({ base, preheader, title, intro, code, minutes, link, linkLabel, foot, extra = '', linkLead = 'Or skip the code and use the button:', safety = 'Vinner will never ask you for this code or your password by phone, chat or reply. Nobody at Vinner needs it.' }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>
 <body style="margin:0;background:#F2F4F6;font-family:${FONT};color:#14181C">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F2F4F6">${esc(preheader)}</div>
 <div style="max-width:560px;margin:0 auto;padding:24px 14px">
 ${bannerHtml(base)}
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:26px 22px">
@@ -157,9 +156,9 @@ export const documentEmail = ({ name, coach, title, message = '', filename = 'do
     const note = String(message ?? '').trim();
     const intro = note
         ? note
-              .split(/\n{2,}/)
-              .map((p) => esc(p).replace(/\n/g, '<br>'))
-              .join('<br><br>')
+            .split(/\n{2,}/)
+            .map((p) => esc(p).replace(/\n/g, '<br>'))
+            .join('<br><br>')
         : `Hi ${esc(first(name))}, ${esc(who)} sent you a document from Vinner. It is attached to this email.`;
     const size = kb ? `, ${kb} KB` : '';
     const extra = `<div style="background:#F6F7F8;border:1px solid #E3E7EA;border-radius:14px;padding:12px 14px;margin:0 0 6px;font-size:14px;color:#14181C"><span style="display:inline-block;background:${ACCENT};color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;padding:3px 7px;border-radius:6px;margin-right:8px">PDF</span><b>${esc(filename)}</b><span style="color:#6B7680">${esc(size)}</span></div>`;

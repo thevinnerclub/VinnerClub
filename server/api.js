@@ -1398,7 +1398,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 if (data.length < 100 || data.subarray(0, 5).toString('latin1') !== '%PDF-') return json(400, { error: 'That file is not a PDF.' });
                 const oneLine = (s, n) => String(s ?? '').replace(/[\r\n\u2028\u2029\0]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
                 const title = oneLine(body?.title, 100) || 'Your document from Vinner';
-                const subject = oneLine(body?.subject, 150) || title;
+                const subject = oneLine(body?.subject, 150) || `${title} for ${oneLine(c.name, 40).split(' ')[0] || 'you'}`.slice(0, 150);
                 const filename = `${oneLine(body?.filename, 120).replace(/\.pdf$/i, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 100) || 'Vinner-document'}.pdf`;
                 const message = String(body?.message ?? '').replace(/\r\n?/g, '\n').replace(/\0/g, '').slice(0, 3000);
                 const m = documentEmail({ name: c.name, coach: me?.name, title, message, filename, kb: Math.max(1, Math.round(data.length / 1024)), base: publicBase() });

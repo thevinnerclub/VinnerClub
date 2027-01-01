@@ -37,7 +37,7 @@ export const invoiceNumberOf = (invoices, inv) => {
 };
 
 /** The email around every message: dark header, white card, one button. */
-export const layout = ({ base = '', coach, title, intro, rows = [], body = '', cta, foot = '', accent = '#EA580C' }) => `<!doctype html><html><body style="margin:0;background:#F2F4F6;font-family:Arial,Helvetica,sans-serif;color:#14181C">
+export const layout = ({ base = '', coach, title, intro, rows = [], body = '', cta, foot = '', accent = '#EA580C' }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head><body style="margin:0;background:#F2F4F6;font-family:Arial,Helvetica,sans-serif;color:#14181C">
 <div style="max-width:560px;margin:0 auto;padding:24px 14px">
 ${bannerHtml(base)}
 <div style="background:#fff;border-radius:0 0 16px 16px;padding:24px 22px">
@@ -141,7 +141,7 @@ export function createMailer({ store, gcal, env = {}, log = console, now = () =>
             invoice: { s: `Invoice ${number} · ${inr(inv.amount)} due ${dayOnly(`${inv.due}T12:00:00Z`)}`, t: `Your invoice for ${monthName(inv.period)}`, i: `Hi ${esc(first(c.name))}, here's your Vinner invoice. The PDF is attached.` },
             due: { s: `Reminder: ${inr(inv.amount)} due tomorrow (${number})`, t: 'A friendly reminder', i: `Hi ${esc(first(c.name))}, your Vinner invoice is due tomorrow.` },
             overdue: { s: `Overdue: ${inr(inv.amount)} for ${monthName(inv.period)} (${number})`, t: 'Your payment is overdue', i: `Hi ${esc(first(c.name))}, we haven't received payment for this invoice yet. If you've already paid, please share the screenshot with ${esc(first(coach))}, and ignore this email.` },
-            receipt: { s: `Payment received, thank you! (${number})`, t: 'Thank you for your payment 💪', i: `Hi ${esc(first(c.name))}, ${esc(first(coach))} has received your payment. Your receipt is attached.` },
+            receipt: { s: `Thank you ${first(c.name)}, payment received (${number})`, t: 'Thank you for your payment', i: `Hi ${esc(first(c.name))}, ${esc(first(coach))} has received your payment. Your receipt is attached.` },
         }[kind];
         return deliver({
             key: kind === 'overdue' ? `inv-over:${inv.id}:${inv.due}:${Math.floor((now() - Date.parse(`${inv.due}T23:59:59Z`)) / (7 * 864e5))}` : `inv-${kind}:${inv.id}:${inv.due}:${inv.amount}`,
@@ -185,10 +185,10 @@ export function createMailer({ store, gcal, env = {}, log = console, now = () =>
                 ? `<p style="font-size:13px;color:#6B7680;margin:0 0 4px;text-transform:uppercase;letter-spacing:.06em"><b>The plan</b></p><ul style="margin:0 0 8px;padding-left:18px;font-size:14px;line-height:1.6">${plan.map((e) => `<li>${esc(e.name)} — ${esc(e.sets)} × ${esc(e.reps)}</li>`).join('')}</ul>`
                 : '';
         const T = {
-            reminder: { s: `Reminder: ${what} with ${first(coach)}, ${when(s.start)}`, t: `See you ${extra.soon ? 'soon' : when(s.start, { weekday: 'long', day: undefined, month: undefined, hour: undefined, minute: undefined })}!`, i: `Hi ${esc(first(c.name))}, a reminder of your session with ${esc(first(coach))}. Have water, a towel and some space ready. The Join button turns on when he starts.`, cta: 'Open my session' },
-            booked: { s: `New session booked: ${when(s.start)}`, t: 'Your session is booked', i: `Hi ${esc(first(c.name))}, ${esc(first(coach))} booked a session for you.`, cta: 'See it in Vinner' },
-            moved: { s: `Session moved to ${when(s.start)}`, t: 'Your session has moved', i: `Hi ${esc(first(c.name))}, ${esc(first(coach))} moved your session.${s.moveReason ? ` “${esc(s.moveReason)}”` : ''}`, cta: 'See the new time' },
-            cancelled: { s: `Session cancelled: ${when(s.start)}`, t: 'Your session is cancelled', i: `Hi ${esc(first(c.name))}, ${esc(first(coach))} cancelled this session.${s.cancelReason ? ` “${esc(s.cancelReason)}”` : ''} You can ask for another time in Vinner.`, cta: 'Ask for another time' },
+            reminder: { s: `Reminder: ${what} with ${first(coach)}, ${when(s.start)}`, t: `See you ${extra.soon ? 'soon' : when(s.start, { weekday: 'long', day: undefined, month: undefined, hour: undefined, minute: undefined })}`, i: `Hi ${esc(first(c.name))}, a reminder of your session with ${esc(first(coach))}. Have water, a towel and some space ready. The Join button turns on when he starts.`, cta: 'Open my session' },
+            booked: { s: `Session booked for ${first(c.name)}: ${when(s.start)}`, t: 'Your session is booked', i: `Hi ${esc(first(c.name))}, ${esc(first(coach))} booked a session for you.`, cta: 'See it in Vinner' },
+            moved: { s: `${first(c.name)}, your session moved to ${when(s.start)}`, t: 'Your session has moved', i: `Hi ${esc(first(c.name))}, ${esc(first(coach))} moved your session.${s.moveReason ? ` “${esc(s.moveReason)}”` : ''}`, cta: 'See the new time' },
+            cancelled: { s: `${first(c.name)}, your session on ${when(s.start)} is cancelled`, t: 'Your session is cancelled', i: `Hi ${esc(first(c.name))}, ${esc(first(coach))} cancelled this session.${s.cancelReason ? ` “${esc(s.cancelReason)}”` : ''} You can ask for another time in Vinner.`, cta: 'Ask for another time' },
         }[kind];
         return deliver({
             key: `ses-${kind}:${s.id}:${s.start}${kind === 'reminder' ? `:${extra.hours}` : ''}`,
