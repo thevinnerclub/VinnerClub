@@ -59,6 +59,7 @@ import { createPerf } from './perf.js';
 import { geocode, reverseGeocode } from './geocode.js';
 import { createReminders } from './reminders.js';
 import { cleanRoles } from './roles.js';
+import { ownClientIds, TRAINER_EVENTS, trainerAllows, trainerShape } from './trainerlog.js';
 import { ACTION_GROUPS, buildInsights, describe, whoOf } from './activity.js';
 import { createSecurity } from './security.js';
 import { createGcal, emailVerified, unitKeyOf } from './gcal.js';
@@ -1554,6 +1555,24 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 await store.setMeta('roles', JSON.stringify(next));
                 await store.audit(actor(who), 'roles', next);
                 return json(200, { ...next, techUsername: tech.username, techDefaultPassword: !env.VINNER_TECH_PASSWORD && !env.VITE_TECH_PASSWORD });
+            }
+
+            // Navin's Activity tab: only his own actions and events about his own clients (see trainerlog.js). Clients and Amit get no entry here.
+            if (path === '/api/activity/mine' && method === 'GET') {
+                if (who.kind !== 'admin' || who.tech) return json(403, { error: 'This page is for the coach.' });
+                const me = await trainer();
+                const mineRecs = (await clientsList()).filter((c) => c?.id && (!c.trainerId || c.trainerId === me?.id));
+                const mine = ownClientIds(mineRecs, me?.id);
+                const names = { coach: me?.name ?? 'Coach', tech: 'Technical admin', clients: new Map(mineRecs.map((c) => [c.id, c.name ?? c.id])) };
+                const idents = {};
+                for (const c of mineRecs) idents[`client:${c.id}`] = [c.login?.username, c.email, c.phone && digitsOf(c.phone)];
+                const query2 = { ...query, user: query.user === 'admin' || (String(query.user ?? '').startsWith('client:') && mine.has(String(query.user).slice(7))) ? query.user : query.user ? 'none' : '' };
+                const csv = query.format === 'csv';
+                const page = await searchLog({ store, names, idents, query: query2, limit: csv ? CSV_LIMIT : undefined, max: csv ? CSV_LIMIT : MAX_PAGE, allow: trainerAllows(mine), shape: trainerShape(names) });
+                if (csv) return json(200, { name: `vinner-activity-${new Date(now()).toISOString().slice(0, 10)}.csv`, csv: toCsv(page.items), rows: page.items.length, more: page.more });
+                const types = [...Object.entries(GROUP_LABELS).filter(([id]) => ['signin', 'changes'].includes(id)).map(([id, label]) => ({ id, label, group: true })), ...Object.entries(EVENT_LABELS).filter(([id]) => TRAINER_EVENTS.has(id)).map(([id, label]) => ({ id, label }))];
+                const people = [{ id: 'admin', name: names.coach }, ...mineRecs.filter((c) => !c.deleted).map((c) => ({ id: `client:${c.id}`, name: c.name ?? c.id }))];
+                return json(200, { ...page, types, people });
             }
 
             // Access (technical admin only): who is signed in where, session validity, Navin's tabs, guests, initial passwords

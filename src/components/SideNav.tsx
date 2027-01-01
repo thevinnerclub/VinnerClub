@@ -43,7 +43,7 @@ const GROUPS: Record<'trainer' | 'client', Array<[string, View[]]>> = {
     trainer: [
         ['Coaching', ['sessions', 'calendar', 'clients', 'templates', 'exercises', 'news']],
         ['Business', ['analytics', 'finance', 'plans', 'promote']],
-        ['Account', ['profile', 'settings']],
+        ['Account', ['activity', 'profile', 'settings']],
     ],
     client: [
         ['Training', ['sessions', 'templates', 'analytics']],

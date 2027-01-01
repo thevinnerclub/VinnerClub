@@ -13,6 +13,7 @@ export const TAB_DEFS = [
     { id: 'finance', label: 'Finance', group: 'coach' },
     { id: 'plans', label: 'Plans', group: 'coach' },
     { id: 'promote', label: 'Promote', group: 'coach' },
+    { id: 'activity', label: 'Activity', group: 'coach' },
     { id: 'profile', label: 'My profile', group: 'coach' },
     { id: 'settings', label: 'Settings', group: 'coach', locked: true },
     { id: 'settings.clientapp', label: 'Settings: Client app', group: 'coach' },
@@ -43,6 +44,7 @@ export const cleanTabPerms = (x) => [...new Set(migrateTabIds(x).filter((id) => 
 export const tabForRequest = (method, path) => {
     const p = String(path ?? '');
     if (p === '/api/approvals' || p.startsWith('/api/approvals/') || p === '/api/geocode' || p === '/api/invites' || p.startsWith('/api/invites/')) return 'clients';
+    if (p === '/api/activity/mine') return 'activity';
     if (p === '/api/emails' || p.startsWith('/api/emails/')) return 'settings.emails';
     if (p.startsWith('/api/google/')) return 'settings.calendar';
     if (p === '/api/reminders/test') return 'settings.notify';

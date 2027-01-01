@@ -191,8 +191,9 @@ export const toEntry = (x, names) => {
 /**
  * One page of the log, newest first. Filtering happens here (not in the browser) so a page is always full when the log has more.
  * query: user, type (an event name or a group), from, to, q, before (entry id to continue after), limit.
+ * allow(rawEntry) limits what may appear at all; shape(entry) trims an entry before it is searched and returned.
  */
-export const searchLog = async ({ store, names, idents, query = {}, max = MAX_PAGE, limit }) => {
+export const searchLog = async ({ store, names, idents, query = {}, max = MAX_PAGE, limit, allow, shape }) => {
     const want = Math.min(max, Math.max(1, Number(limit ?? query.limit) || 50));
     const type = String(query.type ?? '');
     const groups = Object.keys(GROUP_LABELS);
@@ -208,11 +209,12 @@ export const searchLog = async ({ store, names, idents, query = {}, max = MAX_PA
         if (!batch.length) break;
         for (const x of batch) {
             cursor = x.id;
+            if (allow && !allow(x)) continue;
             if (actions && !actions.includes(x.action)) continue;
             const t = Date.parse(x.at);
             if (range.to != null && t >= range.to) continue;
             if (byUser && !byUser(x)) continue;
-            const e = toEntry(x, names);
+            const e = shape ? shape(toEntry(x, names)) : toEntry(x, names);
             if (needle && !`${e.text} ${e.label} ${e.action} ${e.who.name} ${e.ip ?? ''} ${JSON.stringify(e.detail)}`.toLowerCase().includes(needle)) continue;
             if (out.length >= want) {
                 more = true;

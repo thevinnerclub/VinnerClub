@@ -61,7 +61,9 @@ export const openActivityFor = (identity: string) => {
     window.dispatchEvent(new CustomEvent('vinner-activity-user', { detail: identity }));
 };
 
-export const ActivityLogTab = () => {
+/** mine: Navin's Activity tab (his own actions and his clients' events, from /api/activity/mine). Without it: Amit's full log. */
+export const ActivityLogTab = ({ mine = false }: { mine?: boolean }) => {
+    const base = mine ? '/api/activity/mine' : '/api/access/activity';
     const [f, setF] = useState<Filters>(() => {
         const user = pendingUser;
         pendingUser = '';
@@ -85,7 +87,7 @@ export const ActivityLogTab = () => {
             setLoading(true);
             setErr('');
             try {
-                const r = await request<Page>(`/api/access/activity?${qs(f, { limit: PAGE, ...(after ? { before: after } : {}) })}`);
+                const r = await request<Page>(`${base}?${qs(f, { limit: PAGE, ...(after ? { before: after } : {}) })}`);
                 if (id !== run.current) return;
                 setItems((old) => (after ? [...old, ...r.items] : r.items));
                 setMore(r.more);
@@ -97,7 +99,7 @@ export const ActivityLogTab = () => {
                 if (id === run.current) setLoading(false);
             }
         },
-        [f],
+        [f, base],
     );
     useEffect(() => {
         setOpen(null);
@@ -131,7 +133,7 @@ export const ActivityLogTab = () => {
         setBusy(true);
         setNote('');
         try {
-            const r = await request<{ name: string; csv: string; rows: number; more: boolean }>(`/api/access/activity?${qs(f, { format: 'csv' })}`, { timeout: 60000 });
+            const r = await request<{ name: string; csv: string; rows: number; more: boolean }>(`${base}?${qs(f, { format: 'csv' })}`, { timeout: 60000 });
             const url = URL.createObjectURL(new Blob([r.csv], { type: 'text/csv;charset=utf-8' }));
             const a = document.createElement('a');
             a.href = url;
@@ -157,9 +159,9 @@ export const ActivityLogTab = () => {
         <div className="settings acc">
             <section className="section setsec accard" id="set-activity-log">
                 <h2>
-                    <Icon name="clipboard" size={17} /> Activity log
+                    <Icon name="clipboard" size={17} /> {mine ? 'Activity' : 'Activity log'}
                 </h2>
-                <p className="muted setsub">Everything the system recorded, newest first. Open an entry to see its details. Passwords, codes and tokens are never shown.</p>
+                <p className="muted setsub">{mine ? 'Your own actions and what happened with your clients, newest first.' : 'Everything the system recorded, newest first.'} Open an entry to see its details. Passwords, codes and tokens are never shown.</p>
                 <div className="alfilters">
                     <label className="alsearch">
                         Search

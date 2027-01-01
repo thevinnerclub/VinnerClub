@@ -71,6 +71,8 @@ const LOADERS = {
     promote: () => import('./Promote'),
 };
 const Promote = lazy(named(LOADERS.promote, 'Promote'));
+// Navin's Activity tab (not preloaded: clients never open it)
+const TrainerActivity = lazy(() => import('./ActivityLogTab').then((m) => ({ default: () => <m.ActivityLogTab mine /> })));
 const Plans = lazy(named(LOADERS.plans, 'Plans'));
 const Analytics = lazy(named(LOADERS.analytics, 'Analytics'));
 const CalendarPage = lazy(named(LOADERS.calendar, 'CalendarPage'));
@@ -144,6 +146,7 @@ const NAV: NavItem[] = [
     { id: 'finance', label: 'Finance', clientLabel: 'Payments', short: 'Finance', clientShort: 'Payments', icon: 'wallet' },
     { id: 'plans', label: 'Plans', clientLabel: 'Plans', short: 'Plans', clientShort: 'Plans', icon: 'award', trainerOnly: true },
     { id: 'promote', label: 'Promote', clientLabel: 'Promote', short: 'Promote', clientShort: 'Promote', icon: 'megaphone', trainerOnly: true },
+    { id: 'activity', label: 'Activity', clientLabel: 'Activity', short: 'Activity', clientShort: 'Activity', icon: 'clock', trainerOnly: true },
     { id: 'profile', label: 'My profile', clientLabel: 'My profile', short: 'Profile', clientShort: 'Profile', icon: 'user' },
     { id: 'settings', label: 'Settings', clientLabel: 'Settings', short: 'Settings', clientShort: 'Settings', icon: 'palette', trainerOnly: true },
 ];
@@ -176,7 +179,7 @@ const TRAINER_TABS: View[] = ['sessions', 'calendar', 'clients', 'finance'];
 // Amit's phone tab bar (no live sessions)
 const OWNER_TABS: View[] = ['analytics', 'clients', 'settings'];
 // Coaching pages Amit doesn't see (Navin keeps them all)
-const OWNER_HIDDEN: View[] = ['sessions', 'calendar', 'templates', 'exercises', 'news', 'profile', 'finance', 'plans', 'promote'];
+const OWNER_HIDDEN: View[] = ['sessions', 'calendar', 'templates', 'exercises', 'news', 'profile', 'finance', 'plans', 'promote', 'activity'];
 
 export const Shell = () => {
     const { state, role, view, setView, toast, dismissToast, saveLabel, setupNeeded, verifyGate, celebration, celebrate, logger, closeLogger, colors, themeEditorOpen, openThemeEditor, auth, signOut, tabsOff, dataMode, forcePassword } = useStore();
@@ -467,6 +470,7 @@ export const Shell = () => {
                             {current.id === 'news' && isTrainer && <Announcements />}
                             {current.id === 'plans' && isTrainer && <Plans />}
                             {current.id === 'promote' && isTrainer && <Promote />}
+                            {current.id === 'activity' && isTrainer && <TrainerActivity />}
                         </Suspense>
                     </div>
                 </main>

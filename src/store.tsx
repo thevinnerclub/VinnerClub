@@ -17,8 +17,8 @@ import { buildSeed, migrateState, tidySessions, type AppState, type Client, type
 // Roles: the admins always see the coach view; each client signs in with
 // their registered email or mobile number and the server decides the role.
 export type Role = { kind: 'trainer' } | { kind: 'client'; clientId: string };
-export type View = 'sessions' | 'calendar' | 'clients' | 'templates' | 'exercises' | 'analytics' | 'finance' | 'profile' | 'settings' | 'news' | 'system' | 'plans' | 'promote';
-const VIEWS: View[] = ['sessions', 'calendar', 'clients', 'templates', 'exercises', 'analytics', 'finance', 'profile', 'settings', 'news', 'system', 'plans', 'promote'];
+export type View = 'sessions' | 'calendar' | 'clients' | 'templates' | 'exercises' | 'analytics' | 'finance' | 'profile' | 'settings' | 'news' | 'system' | 'plans' | 'promote' | 'activity';
+const VIEWS: View[] = ['sessions', 'calendar', 'clients', 'templates', 'exercises', 'analytics', 'finance', 'profile', 'settings', 'news', 'system', 'plans', 'promote', 'activity'];
 
 interface Toast {
     id: number;

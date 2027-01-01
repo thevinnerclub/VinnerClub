@@ -156,7 +156,7 @@ const MaintenanceCard = ({ m, onSaved }: { m: MaintLocal; onSaved: (m: MaintLoca
 };
 
 export const SystemPage = () => {
-    const { dataMode, sync, auth } = useStore();
+    const { dataMode, sync, auth, setView, tabsOff } = useStore();
     const [info, setInfo] = useState<Info | null>(null);
     const [err, setErr] = useState('');
     const [at, setAt] = useState(0);
@@ -270,6 +270,13 @@ export const SystemPage = () => {
                         <p style={{ marginTop: 12 }}>
                             <button className="btn sm ghost" onClick={() => openActivityFor('')}>
                                 <Icon name="clock" size={13} /> Open Activity log
+                            </button>
+                        </p>
+                    )}
+                    {auth?.kind === 'admin' && !tabsOff.includes('activity') && (
+                        <p style={{ marginTop: 12 }}>
+                            <button className="btn sm ghost" onClick={() => setView('activity')}>
+                                <Icon name="clock" size={13} /> Open Activity
                             </button>
                         </p>
                     )}
