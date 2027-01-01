@@ -21,6 +21,9 @@ export interface DocSpec {
     body: string;
     short: string;
     to?: { name: string; email?: string; phone?: string };
+    /** What the PDF is and whose it is, so the server can email it to the client's saved address. */
+    kind: 'invoice' | 'schedule' | 'session' | 'timing';
+    clientId?: string;
 }
 
 const slug = (s: string) => s.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -58,6 +61,8 @@ export const invoiceDoc = (state: AppState, colors: ThemeColors, inv: Invoice): 
             ? `Hi ${first(name)}, thank you for your payment! Here's your receipt for ${monthName(inv.period)} (${inr(inv.amount)}). – ${t.name}, Vinner`
             : `Hi ${first(name)}, here's your Vinner invoice ${number} for ${monthName(inv.period)}: ${inr(inv.amount)}, due ${fmtDate(inv.due)}.${note ? ` ${note}` : ''} Thank you! – ${t.name}`;
     return {
+        kind: 'invoice',
+        clientId: c?.id,
         key: `inv:${inv.id}:${inv.status}:${inv.amount}:${inv.due}:${note ?? ''}:${colors.accent}`,
         title: status === 'paid' ? `Receipt ${number}` : `Invoice ${number}`,
         filename: `Vinner-${status === 'paid' ? 'Receipt' : 'Invoice'}-${number}-${slug(name)}.pdf`,
@@ -116,6 +121,8 @@ export const scheduleDoc = (state: AppState, colors: ThemeColors, clientId: stri
     const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     const done = list.filter((s) => s.status === 'completed');
     return {
+        kind: 'schedule',
+        clientId: c?.id,
         key: `sch:${clientId}:${kind}:${from}:${to}:${list.map((s) => `${s.id}${s.status}${s.start}`).join(',')}:${colors.accent}`,
         title: up ? 'Training schedule' : 'Training summary',
         filename: `Vinner-${up ? 'Schedule' : 'Training-summary'}-${slug(name)}-${today()}.pdf`,
@@ -151,6 +158,8 @@ export const timingDoc = (state: AppState, colors: ThemeColors, s: Session): Doc
     const workout = sessionPlan(state, s)?.name ?? 'Workout';
     const date = new Date(s.startedAt ?? s.start).getTime();
     return {
+        kind: 'timing',
+        clientId: c?.id,
         key: `tim:${s.id}:${(s.timeline ?? []).length}:${s.status}:${colors.accent}`,
         title: 'Workout timing report',
         filename: `Vinner-Workout-${slug(name)}-${new Date(date).toISOString().slice(0, 10)}.pdf`,
@@ -221,6 +230,8 @@ export const sessionDoc = (state: AppState, colors: ThemeColors, s: Session): Do
     ].filter(Boolean);
     const pb = r.prs.length ? ` New personal best${r.prs.length > 1 ? 's' : ''} on ${r.prs.join(', ')}!` : '';
     return {
+        kind: 'session',
+        clientId: c?.id,
         key: `ses:${s.id}:${s.status}:${r.setsDone}:${r.rows.length}:${(s.notes ?? '').length}:${r.log?.id ?? ''}:${colors.accent}`,
         title: 'Session report',
         filename: `Vinner-Session-${slug(name)}-${new Date(date).toISOString().slice(0, 10)}.pdf`,

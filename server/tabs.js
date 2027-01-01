@@ -64,3 +64,7 @@ export const tabForKind = (kind, id) => {
     if (kind === 'settings') return { plans: 'plans', promo: 'promote', clientLook: 'settings.clientapp', reports: 'settings.sessions', notify: 'settings.notify' }[id] ?? null;
     return null;
 };
+
+/** The kinds of client PDF Navin can email, and the tab each one belongs to (he needs that tab switched on). */
+export const DOC_TABS = { invoice: 'finance', schedule: 'sessions', session: 'sessions', timing: 'sessions' };
+export const docTab = (kind) => (Object.hasOwn(DOC_TABS, kind) ? DOC_TABS[kind] : null);

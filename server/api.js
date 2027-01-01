@@ -50,7 +50,7 @@
 // weight, their own workout logs and weigh-ins, and on their own sessions a reschedule request or a cancellation.
 import { adminFrom, adminVer, checkLogin, clearCookies, clientVer, COOKIE_NAME, isProduction, limiter, newLogin, newSession, parseCookies, passwordProblem, randomSecret, readToken, RENEW_AFTER_MS, same, SESSION_DAYS, sessionCookies, signToken, techFrom, techVer, verifySecret } from './auth.js';
 import { createTracking, deviceOf } from './tracking.js';
-import { cleanTabPerms, isLocked, isTab, TAB_ALIASES, TAB_DEFS, tabForKind, tabForRequest } from './tabs.js';
+import { cleanTabPerms, docTab, isLocked, isTab, TAB_ALIASES, TAB_DEFS, tabForKind, tabForRequest } from './tabs.js';
 import { CSV_LIMIT, EVENT_LABELS, GROUP_LABELS, MAX_PAGE, searchLog, toCsv } from './auditlog.js';
 import { createUsage, monthOf } from './usage.js';
 import { buildMetrics, clampDays } from './metrics.js';
@@ -63,7 +63,7 @@ import { ACTION_GROUPS, buildInsights, describe, whoOf } from './activity.js';
 import { createSecurity } from './security.js';
 import { createGcal, emailVerified, unitKeyOf } from './gcal.js';
 import { createMailer } from './mailer.js';
-import { inviteEmail, resetEmail, techOtpEmail, verifyEmail } from './authmail.js';
+import { documentEmail, inviteEmail, resetEmail, techOtpEmail, verifyEmail } from './authmail.js';
 import { accessStatus, initialAccess, isGmail, publicAccess, requireVerified } from './access.js';
 import { turnProvider } from './turn.js';
 import { COLLECTIONS, SETTINGS, stable, stateToRecords, validKind } from './records.js';
@@ -212,7 +212,7 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
         if (inviteHits.size > 5000) inviteHits.clear();
         return true;
     };
-    const mail = sendMail ?? ((to, subject, html, text) => gcal.sendMail(to, subject, html, undefined, text));
+    const mail = sendMail ?? ((to, subject, html, text, attachments) => gcal.sendMail(to, subject, html, attachments, text));
     /** Passwords Navin and Amit changed in the app: salted hashes in hx_meta that win over the environment values. */
     const override = async (key) => {
         try {
@@ -1369,6 +1369,48 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
                 const base = publicBase();
                 return json(200, { token, link: base ? `${base}/#invite=${token}` : '', expiresAt, username, ...(typed ? {} : { password: pw }) });
             }
+            // Email a client PDF (made in the browser) to the client's stored address. The recipient is never taken from the request.
+            if (path === '/api/documents/email') {
+                if (!staff(who)) return json(403, { error: 'Only the trainer can email documents to clients.' });
+                if (method !== 'POST') return json(404, { error: 'Not found' });
+                const docKind = String(body?.kind ?? '');
+                const tab = docTab(docKind);
+                if (!tab) return json(400, { error: 'Unknown document type.' });
+                if (!who.tech && (await tabsOff()).includes(tab)) return json(403, { error: 'Amit turned this off for you.', code: 'tab_disabled' });
+                const crec = await store.get('clients', String(body?.clientId ?? ''));
+                const c = crec && !crec.deleted ? crec.data : null;
+                const me = await trainer();
+                if (!c || (!who.tech && c.trainerId && c.trainerId !== me?.id)) return json(404, { error: 'Client not found.' });
+                if (!hitsOk(`doc|${actor(who)}`, 40) || !hitsOk(`doc|${c.id}`, 10)) return json(429, { error: 'Too many documents emailed. Try again in an hour.' });
+                const to = String(c.email ?? '').trim();
+                const audited = { kind: 'document', doc: docKind, client: c.id };
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+                    await store.audit(actor(who), 'email_failed', { ...audited, error: 'client has no email' });
+                    return json(400, { error: `${c.name ?? 'This client'} has no email saved. Add one to their profile first.`, code: 'no_email' });
+                }
+                const b64 = typeof body?.pdf === 'string' ? body.pdf : '';
+                if (!b64) return json(400, { error: 'No PDF was sent.' });
+                if (b64.length > Math.ceil((MAX_DOC_BYTES * 4) / 3) + 8) return json(413, { error: `The PDF is too big to email (limit ${MAX_DOC_BYTES / 1048576} MB). Download it and send it yourself.` });
+                if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return json(400, { error: 'The PDF could not be read.' });
+                const data = Buffer.from(b64, 'base64');
+                if (data.length > MAX_DOC_BYTES) return json(413, { error: `The PDF is too big to email (limit ${MAX_DOC_BYTES / 1048576} MB). Download it and send it yourself.` });
+                if (data.length < 100 || data.subarray(0, 5).toString('latin1') !== '%PDF-') return json(400, { error: 'That file is not a PDF.' });
+                const oneLine = (s, n) => String(s ?? '').replace(/[\r\n\u2028\u2029\0]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+                const title = oneLine(body?.title, 100) || 'Your document from Vinner';
+                const subject = oneLine(body?.subject, 150) || title;
+                const filename = `${oneLine(body?.filename, 120).replace(/\.pdf$/i, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 100) || 'Vinner-document'}.pdf`;
+                const message = String(body?.message ?? '').replace(/\r\n?/g, '\n').replace(/\0/g, '').slice(0, 3000);
+                const m = documentEmail({ name: c.name, coach: me?.name, title, message, filename, kb: Math.max(1, Math.round(data.length / 1024)), base: publicBase() });
+                try {
+                    await mail(to, subject, m.html, m.text, [{ filename, type: 'application/pdf', data }]);
+                } catch (e) {
+                    log.warn?.('[vinner] document email failed:', e?.message ?? e);
+                    await store.audit(actor(who), 'email_failed', { ...audited, error: (e?.code === 'no_mail' ? 'email is not set up' : String(e?.message ?? e)).slice(0, 120) });
+                    return json(e?.code === 'no_mail' ? 400 : 502, { error: e?.code === 'no_mail' ? 'Email is not set up on the server yet.' : 'The email could not be sent. Use Download or WhatsApp instead.' });
+                }
+                await store.audit(actor(who), 'email_sent', { ...audited, to_domain: to.split('@')[1] ?? '', bytes: data.length });
+                return json(200, { sent: true, to });
+            }
             if (path.startsWith('/api/emails')) {
                 if (!staff(who)) return json(403, { error: 'Only the admins can see this.' });
                 if (path === '/api/emails' && method === 'GET') {
@@ -1962,6 +2004,8 @@ export function createApi({ store, env = {}, log = console, pushLib, now = () =>
 }
 
 const MAX_BODY = 12 * 1024 * 1024;
+/** A client PDF sent by email: 3 MB as a file (about 4 MB as base64 in JSON), under Vercel's 4.5 MB request limit and far under Gmail's 25 MB. */
+const MAX_DOC_BYTES = 3 * 1024 * 1024;
 const readBody = (req) =>
     new Promise((resolve, reject) => {
         let size = 0;

@@ -6,12 +6,22 @@ import { saveInApp } from '../native';
 import { sessionClient } from '../data';
 import { useEffect, useMemo, useState } from 'react';
 import type { SendVia } from '../data';
+import { ApiError, request } from '../cloud/api';
 import { useStore } from '../store';
 import { Field, Icon, Modal } from '../ui';
 import { scheduleDoc, scheduleSessions, sessionDoc, sessionReport, timingDoc, timingOf, type DocSpec, type ScheduleKind } from './docs';
 import { dur } from '../pdf/util';
 
 const DAY = 864e5;
+const MAX_EMAIL_BYTES = 3 * 1024 * 1024; // the server's limit for a PDF sent by email
+const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const toBase64 = (f: File) =>
+    new Promise<string>((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result).split(',')[1] ?? '');
+        r.onerror = () => rej(r.error);
+        r.readAsDataURL(f);
+    });
 const waNumber = (phone?: string) => {
     const d = (phone ?? '').replace(/\D/g, '');
     return d.length === 10 ? `91${d}` : d.length >= 11 ? d : '';
@@ -43,7 +53,7 @@ const saveFile = (file: File) => void saveInApp(file, file.name).then((done) => 
 const openFile = (file: File) => void saveInApp(file, file.name).then((done) => done || clickLink(linkTo(file, 600000), { newTab: true }));
 
 export const SendPanel = ({ doc, self = false, onSent }: { doc: DocSpec; self?: boolean; onSent?: (via: SendVia) => void }) => {
-    const { notify } = useStore();
+    const { notify, update, dataMode } = useStore();
     const [msg, setMsg] = useState(doc.body);
     const [status, setStatus] = useState('');
     const [err, setErr] = useState('');
@@ -115,6 +125,48 @@ export const SendPanel = ({ doc, self = false, onSent }: { doc: DocSpec; self?: 
         onSent?.('whatsapp');
     };
 
+    // "Email to client": the server sends the PDF from Vinner's own mail account to the address saved on the client.
+    const canMailIt = !self && dataMode === 'cloud' && !!doc.clientId;
+    const [step, setStep] = useState<'' | 'add' | 'confirm' | 'sending'>('');
+    const [added, setAdded] = useState('');
+    const [draft, setDraft] = useState('');
+    const [mailErr, setMailErr] = useState('');
+    const target = to?.email || added;
+    const startMail = () => {
+        setMailErr('');
+        setStep(target ? 'confirm' : 'add');
+    };
+    const saveEmail = () => {
+        const v = draft.trim();
+        if (!EMAIL_OK.test(v)) return setMailErr('Enter a valid email address.');
+        update((s) => ({ ...s, clients: s.clients.map((x) => (x.id === doc.clientId ? { ...x, email: v } : x)) }));
+        setAdded(v);
+        setMailErr('');
+        setStep('confirm');
+    };
+    const mailIt = async (retry = true): Promise<void> => {
+        if (!file || !doc.clientId) return;
+        if (file.size > MAX_EMAIL_BYTES) return setMailErr('This PDF is too big to email (over 3 MB). Download it and send it yourself.');
+        setStep('sending');
+        setMailErr('');
+        try {
+            const pdf = await toBase64(file);
+            await request('/api/documents/email', { method: 'POST', timeout: 60000, body: { clientId: doc.clientId, kind: doc.kind, title: doc.subject, subject: doc.subject, filename: doc.filename, message: msg, pdf } });
+            setStep('');
+            setStatus(`Emailed to ${target} with ${doc.filename} attached.`);
+            notify(`Sent to ${target}`);
+            onSent?.('email');
+        } catch (e) {
+            // An address just added is saved to the server a moment later: try once more
+            if (retry && added && e instanceof ApiError && e.code === 'no_email') {
+                await new Promise((r) => window.setTimeout(r, 2500));
+                return mailIt(false);
+            }
+            setMailErr(e instanceof ApiError ? e.message : "Couldn't send the email. Check your connection, or use Download or WhatsApp.");
+            setStep('confirm');
+        }
+    };
+
     if (!file && making) return <div className="sendbox"><div className="muted" role="status">Preparing the PDF…</div></div>;
     if (!file) return <div className="sendbox"><div style={{ color: 'var(--bad)' }}>Sorry, this PDF couldn't be made. Try again after a refresh.</div></div>;
 
@@ -158,12 +210,21 @@ export const SendPanel = ({ doc, self = false, onSent }: { doc: DocSpec; self?: 
             )}
 
             <div className="sendbtns">
+                {canMailIt && (
+                    <button className="sendbtn mail" disabled={step === 'sending'} onClick={startMail}>
+                        <Icon name="send" size={18} />
+                        <span>
+                            <b>Email to client</b>
+                            <small>{target ? 'Vinner sends it, PDF attached' : 'No email saved yet'}</small>
+                        </span>
+                    </button>
+                )}
                 {!self && (
                     <button className="sendbtn mail" disabled={!to?.email} onClick={email}>
                         <Icon name="mail" size={18} />
                         <span>
-                            <b>Email</b>
-                            <small>{to?.email ? 'To the registered email' : 'No email saved'}</small>
+                            <b>{canMailIt ? 'Email app' : 'Email'}</b>
+                            <small>{to?.email ? (canMailIt ? 'Opens your own email app' : 'To the registered email') : 'No email saved'}</small>
                         </span>
                     </button>
                 )}
@@ -202,6 +263,42 @@ export const SendPanel = ({ doc, self = false, onSent }: { doc: DocSpec; self?: 
                     </span>
                 </button>
             </div>
+            {canMailIt && step === 'add' && (
+                <div className="sendconfirm" role="group" aria-label="Add an email address">
+                    <div>
+                        <b>{to?.name ?? 'This client'} has no email saved.</b> Add one to email the PDF. It is saved on their profile.
+                    </div>
+                    <input className="input" type="email" inputMode="email" autoFocus value={draft} placeholder="name@example.com" onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveEmail()} />
+                    <div className="sendconfirmbtns">
+                        <button className="btn sm ghost" onClick={() => setStep('')}>
+                            Cancel
+                        </button>
+                        <button className="btn sm primary" onClick={saveEmail}>
+                            Save and continue
+                        </button>
+                    </div>
+                </div>
+            )}
+            {canMailIt && (step === 'confirm' || step === 'sending') && (
+                <div className="sendconfirm" role="group" aria-label="Confirm email">
+                    <div>
+                        Email <b>{doc.filename}</b> to <b>{to?.name ?? 'the client'}</b> at <b>{target}</b>?
+                    </div>
+                    <div className="sendconfirmbtns">
+                        <button className="btn sm ghost" disabled={step === 'sending'} onClick={() => setStep('')}>
+                            Cancel
+                        </button>
+                        <button className="btn sm primary" disabled={step === 'sending'} onClick={() => void mailIt()}>
+                            {step === 'sending' ? 'Sending…' : 'Send now'}
+                        </button>
+                    </div>
+                </div>
+            )}
+            {canMailIt && step !== '' && step !== 'sending' && mailErr && (
+                <div role="alert" style={{ color: 'var(--bad)', fontSize: 13 }}>
+                    {mailErr}
+                </div>
+            )}
             {status && (
                 <div className="sendstatus" role="status">
                     <Icon name="check" size={15} /> {status}
@@ -496,6 +593,8 @@ export const docCss = `
 .sendbtn.wa svg{color:#1FA855}
 .sendstatus{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--good-soft);color:var(--good);font-size:13px;animation:rise .25s}
 .sendstatus svg{flex:none;margin-top:1px}
+.sendconfirm{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--accent);border-radius:14px;background:var(--bg);font-size:13.5px;animation:rise .25s}
+.sendconfirmbtns{display:flex;justify-content:flex-end;gap:8px}
 .reptoggle{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
 .reptoggle input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent);flex:none}
 .reptoggle b{display:block;font-size:14px}

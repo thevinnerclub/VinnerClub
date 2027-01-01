@@ -28,7 +28,8 @@
     "test:tech-access": "node scripts/tech-access-smoke.mjs",
     "test:invite": "node scripts/invite-smoke.mjs",
     "test:activity-log": "node scripts/activity-log-smoke.mjs",
-    "test": "npm run test:api && npm run test:signal && npm run test:signal-http && npm run test:auth && npm run test:metrics && npm run test:access && npm run test:auth-email && npm run test:session && npm run test:tech-login && npm run test:tech-access && npm run test:invite && npm run test:activity-log",
+    "test:doc-email": "node scripts/doc-email-smoke.mjs",
+    "test": "npm run test:api && npm run test:signal && npm run test:signal-http && npm run test:auth && npm run test:metrics && npm run test:access && npm run test:auth-email && npm run test:session && npm run test:tech-login && npm run test:tech-access && npm run test:invite && npm run test:activity-log && npm run test:doc-email",
     "dev:tunnel": "npx --yes cloudflared tunnel --url http://localhost:5173"
   },
   "dependencies": {
