@@ -57,6 +57,8 @@ await A('admin', 'password_reset_manual', { by: 'admin', target: 'client:c-1' })
 await A('admin', 'password_changed', { role: 'admin' });
 await A('c-1', 'login', { ip: IP_CLIENT });
 await A('c-1', 'password_changed', { role: 'client' });
+await A('client:c-1', 'password_reset', { role: 'client' });
+await A('client:c-3', 'password_reset', { role: 'client' });
 await A('system', 'email_sent', { kind: 'welcome', to_domain: 'gmail.com', client: 'c-1' });
 await A('priya', 'login_failed', { ip: IP_FAILED });
 await A('zzz', 'login_failed', { ip: IP_FAILED });
@@ -104,6 +106,8 @@ assert(has('client_login'), 'data edit on his client');
 assert(has('password_reset_manual', (x) => /Priya/.test(x.text)), 'password reset for his client, by name');
 assert(has('password_changed', (x) => x.user === 'admin') && has('password_changed', (x) => x.user === 'client:c-1'), 'password changes');
 assert(has('login', (x) => x.user === 'admin') && has('login', (x) => x.user === 'client:c-1'), 'his and his client logins');
+assert(has('password_reset', (x) => x.user === 'client:c-1'), 'his client forgot-password reset (client: actor)');
+assert(!has('password_reset', (x) => x.user === 'client:c-3'), "other trainer's client reset hidden");
 assert(items.every((x) => x.text && x.label), 'every entry is readable');
 assert(items.every((x) => x.who.kind !== 'tech'), 'no tech actor');
 assert(!items.some((x) => x.detail.client === 'c-3' || x.detail.id === 'c-3' || x.user === 'client:c-3' || x.user === 'c-3'), 'no other trainer client');

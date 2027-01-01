@@ -47,7 +47,7 @@ export const trainerAllows = (mine) => (x) => {
         return key === null || mine.has(String(d[key] ?? ''));
     }
     if (x.actor === 'system') return SYSTEM.has(x.action) && mine.has(String(d.client ?? ''));
-    return typeof x.actor === 'string' && mine.has(x.actor) && CLIENT.has(x.action);
+    return typeof x.actor === 'string' && mine.has(x.actor.replace(/^client:/, '')) && CLIENT.has(x.action);
 };
 
 /** An entry with no addresses, and with the first person wording for a reset he did. */
